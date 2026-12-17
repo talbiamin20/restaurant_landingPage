@@ -1,0 +1,1697 @@
+@import 'tailwindcss';
+
+/* `min-height`, not `height`: the page is no longer a single screen. A fixed
+   `height: 100%` on `#root` would leave every section past the hero hanging
+   outside its own box, so `.hero-root`'s `100dvh` would be measured against a
+   viewport-height parent while the sections below it overflow. */
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------------------
+   Cutlery cursors: a spoon to browse with, a fork for anything you can click.
+   ------------------------------------------------------------------------ */
+
+/* The two numbers after each url() are the hotspot — the pixel that actually
+   points. Both sit on the topmost opaque pixel, which is the tip of the tines
+   and the lip of the bowl, so the utensil touches what it is pointing at
+   instead of hovering near it.
+   The artwork is pre-rotated ~30° anticlockwise rather than tilted here: CSS
+   cannot transform a cursor image, and left upright the utensil would hang
+   straight down from its own hotspot and cover the thing being pointed at.
+   Both files are 46x72. Size is a taste call, but it has a hard ceiling:
+   Chromium ignores any cursor image over 128x128 outright and silently falls
+   back to the arrow, so oversizing these would not make a big spoon, it would
+   make no spoon at all. The hotspot coordinates below are in pixels of the
+   file, so they have to be regenerated alongside the artwork — rescaling the
+   PNGs without moving these would leave both utensils pointing off to one
+   side of where they actually click.
+   `cursor` inherits, so the spoon set here reaches every element that does not
+   name its own. The trailing keyword in each pair is the fallback for when the
+   PNG has not arrived or the platform refuses it — the pointer still behaves
+   like a pointer. */
+html {
+  cursor: url('/cursor-spoon.png') 3 0, auto;
+}
+
+/* Only genuinely clickable things get the fork. It is a promise of a click:
+   putting it on merely hover-reactive elements — the plate cards, which lift
+   but link nowhere — would advertise a target that is not there. `a[href]`
+   rather than `a` for the same reason, and disabled controls keep the spoon
+   because there is nothing to click. */
+a[href],
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+summary,
+label[for],
+select {
+  cursor: url('/cursor-fork.png') 7 0, pointer;
+}
+
+/* `100vh` on mobile means "viewport with the URL bar hidden", so the bottom bar
+   sits under the browser chrome on first paint. `svh` is the always-visible
+   height; the outer shell uses `dvh` so the background still covers the gap
+   once the chrome retracts. Both keep a `vh` fallback for older engines. */
+.hero-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.hero-frame {
+  height: 100vh;
+  height: 100svh;
+}
+
+/* Fluid gutters: width-driven, capped by height so a landscape phone does not
+   spend a third of its 390px on padding. `max(..., env(...))` clears the
+   notch, home indicator and rounded corners on iOS. */
+.hero-bar {
+  padding-left: max(clamp(1rem, min(7.5vw, 12vh), 6rem), env(safe-area-inset-left));
+  padding-right: max(clamp(1rem, 3.5vw, 2.5rem), env(safe-area-inset-right));
+  padding-bottom: max(clamp(1.25rem, min(6vw, 9vh), 5rem), env(safe-area-inset-bottom));
+}
+
+.hero-brand {
+  top: max(clamp(1rem, 3vh, 1.5rem), env(safe-area-inset-top));
+  left: max(clamp(1rem, 4vw, 2rem), env(safe-area-inset-left));
+}
+
+/* Sticker wordmark: white body, contrasting keyline, offset shadow.
+   `paint-order: stroke fill` is what makes it work — without it the stroke
+   paints *over* the glyphs and erodes them from the outside in, which at this
+   weight closes up the counters in D, O and the Cs. With it, the stroke sits
+   behind the fill and grows outward instead, so only half the declared width
+   is visible: 0.03em here reads as a 0.015em outline.
+   Half what Anton carried, because an outline grows every contour by the same
+   amount while a brush script is defined by the contrast between its thick
+   downstrokes and its hairline joins. Adding a fixed width to both compresses
+   that ratio — the hairlines gain the largest share and the modulation flattens
+   toward a uniform slab. It also closes the small counters in e, o and c first.
+   Both the stroke and the shadow are in em so the whole treatment tracks the
+   fluid font size. */
+.hero-wordmark {
+  -webkit-text-stroke-width: 0.03em;
+  paint-order: stroke fill;
+  text-shadow: 0 0.018em 0.035em rgba(0, 0, 0, 0.32);
+}
+
+/* The centre plate breathes. `translateY` is a percentage of the plate's own
+   box, so the travel scales with the dish instead of being a fixed pixel hop
+   that reads as huge on a phone and invisible on a desktop. It only ever rises
+   — the plate sits deliberately close to the bottom edge, and a downward half
+   would push the food further into the crop. */
+@keyframes hero-float {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2%);
+  }
+}
+
+.hero-float {
+  animation: hero-float 3.2s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-float {
+    animation: none;
+  }
+}
+
+/* Below this there is no vertical room for the lede without it colliding with
+   the plates — landscape phones and short desktop windows. */
+@media (max-height: 559px), (max-width: 359px) {
+  .hero-lede {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Fresh / Hot / Now
+   ------------------------------------------------------------------------ */
+
+/* Published by the hero on every carousel change. The default matches
+   IMAGES[0] so the wave divider is painted on the very first frame, before
+   React has mounted and the effect has run. */
+:root {
+  --dish: #c7431a;
+}
+
+/* The band the waves live in. Its background is the hero's colour and the
+   crests are cream, so this reads as the hero bleeding down into the section
+   rather than as a separate stripe between them. The transition matches the
+   hero's own 650ms colour crossfade — any other duration and the divider
+   visibly lags the background it is supposed to be continuous with. */
+.fresh-wave {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: clamp(56px, 7vw, 112px);
+  /* `hidden`, not `clip`: the tracks are twice as wide as this box and slide,
+     so without a clip they would widen the page. The section above uses `clip`
+     because it must not become a scroll container for the title's view()
+     timeline; this band contains no scroll-driven animation, so either works
+     and `hidden` is the better-supported of the two. */
+  overflow: hidden;
+  background-color: var(--dish);
+  transition: background-color 650ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fresh-wave-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  /* Twice the band so there is always a second copy queued to the right of the
+     one on screen; the drift never exposes an empty edge. */
+  width: 200%;
+  will-change: transform;
+}
+
+/* Riding higher than the front layer is what puts it behind: its crests break
+   above the solid wave instead of hiding underneath it. */
+.fresh-wave-back {
+  top: -14%;
+  opacity: 0.45;
+  animation: fresh-wave-drift 19s linear infinite;
+}
+
+.fresh-wave-front {
+  animation: fresh-wave-drift-reverse 13s linear infinite;
+}
+
+/* -50% of a 200%-wide track is exactly two of the four periods. */
+@keyframes fresh-wave-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes fresh-wave-drift-reverse {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fresh-wave-back,
+  .fresh-wave-front {
+    animation: none;
+  }
+
+  /* The hero sets its own colour transition to 0ms under reduced motion, so
+     leaving 650ms here would have the divider crossfading against a background
+     that had already cut. */
+  .fresh-wave {
+    transition: none;
+  }
+}
+
+/* Outlined third word. `paint-order: stroke fill` for the same reason as the
+   hero wordmark — otherwise the stroke paints over the glyph edges and eats
+   inward, closing up the counters in O and W at this weight. The fill is
+   transparent, so the whole letterform *is* the stroke. */
+.fresh-outline {
+  color: transparent;
+  -webkit-text-stroke: 0.035em #17110e;
+  paint-order: stroke fill;
+}
+
+/* Scroll-in. Everything shares one transition and staggers via an inline
+   `transition-delay`, so the section arrives as one gesture. */
+.fresh-reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition:
+    opacity 700ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 700ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fresh-reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* The title is scrubbed by the scrollbar rather than fired once: each word is
+   tied to its own view() timeline, so the three of them assemble as you scroll
+   down and come apart again as you scroll back up.
+   The stagger is three offset `animation-range`s, not three delays —
+   `animation-delay` on a scroll timeline is still measured in milliseconds and
+   would simply never elapse.
+   `cover` (first pixel visible → last pixel visible) rather than `entry`: the
+   entry phase is only as long as the element is tall, so a 125px headline
+   would snap through the whole move in 125px of scroll. `cover 4%`–`46%` of a
+   ~845px range spreads it over roughly 350px of travel instead.
+   This whole block is an enhancement — where view() is unsupported the words
+   keep the IntersectionObserver reveal every other element in the section
+   uses. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .fresh-title-word {
+      /* Hand opacity and transform to the animation. The fallback transition
+         would otherwise fight it every frame of the scrub. */
+      transition: none;
+      animation-timeline: view();
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+    }
+
+    /* The outer two swing in from their own side of the page and the middle
+       one punches out from the centre, so the headline builds toward the word
+       that carries the brush swipe. */
+    .fresh-title-word:nth-child(1) {
+      animation-name: fresh-word-left;
+      animation-range: cover 4% cover 30%;
+      transform-origin: left center;
+    }
+
+    .fresh-title-word:nth-child(2) {
+      animation-name: fresh-word-pop;
+      animation-range: cover 10% cover 38%;
+    }
+
+    .fresh-title-word:nth-child(3) {
+      animation-name: fresh-word-right;
+      animation-range: cover 16% cover 46%;
+      transform-origin: right center;
+    }
+  }
+}
+
+@keyframes fresh-word-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-40%, 0, 0) rotate(-5deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Scaling this word takes the brush swipe with it — the paint is a child of
+   the span, so the word and its background arrive as one object. */
+@keyframes fresh-word-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(7deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fresh-word-right {
+  from {
+    opacity: 0;
+    transform: translate3d(40%, 0, 0) rotate(5deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The centre column is given a fifth more room than its neighbours. Three
+   equal columns capped the middle plate at its siblings' width no matter what
+   `max-width` it asked for, which flattened the stagger that card exists to
+   create. `minmax(0, …)` because a grid track's default `auto` minimum
+   refuses to shrink below its content, which would push the row wider than
+   the container on small screens. */
+.fresh-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .fresh-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr) minmax(0, 1fr);
+    align-items: end;
+  }
+}
+
+/* The paint reacts with the food: the blob swells and counter-rotates while
+   the plate lifts out of it, so the two layers separate on hover instead of
+   moving as one flat card. Ease-out-expo — nearly all of the travel lands in
+   the first third of the duration, which is what makes the lift feel quick
+   without the plate springing past its mark. */
+.fresh-plate,
+.fresh-brush {
+  transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fresh-card:hover .fresh-plate {
+  /* `scale` here multiplies the per-image `fit` correction set inline, so the
+     three plates keep their equalised footprint through the lift. */
+  transform: translateY(-16px) rotate(-3deg) scale(1.06);
+}
+
+.fresh-card:hover .fresh-brush {
+  transform: rotate(0deg) scale(1.07);
+}
+
+@keyframes fresh-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.fresh-marquee {
+  animation: fresh-marquee 26s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fresh-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .fresh-plate,
+  .fresh-brush,
+  .fresh-card:hover .fresh-plate,
+  .fresh-card:hover .fresh-brush {
+    transition: none;
+  }
+
+  .fresh-marquee {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   The Menu — four courses, four colours, one fold each
+   ------------------------------------------------------------------------ */
+
+/* Anchor jumps land here from the hero's ORDER NOW, so give them somewhere to
+   travel from. Guarded, because a smooth scroll is exactly the kind of
+   unrequested movement `prefers-reduced-motion` exists to switch off. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Ink, because the first panel's torn edge is transparent above the tear and
+   whatever sits behind it shows through. Fresh ends on its ink ticker, so the
+   colour reads as that band continuing under the paint rather than as a gap. */
+.menu-section {
+  --tear-h: clamp(34px, 4.4vw, 84px);
+  position: relative;
+  background-color: #17110e;
+  font-family: 'Inter', sans-serif;
+}
+
+/*
+   The flood. Every panel is sticky at the top of the stack, and the stack is
+   their shared containing block — so panel one locks to the viewport top and
+   stays there while two, three and four slide up over it in turn and lock in
+   the same place. Later siblings paint over earlier ones, which is what makes
+   each arriving colour cover the one before it instead of sliding underneath.
+
+   Nothing here is an animation: the travel is the scrollbar. That is the point.
+   A JS-driven colour crossfade would have to guess at scroll velocity, would
+   drop frames on a trackpad fling, and would need unwinding on the way back up.
+
+   Sticky is gated on having both the width for the two-column layout and the
+   height to show a whole course at once. A stuck panel taller than the viewport
+   would hide its own last row — you would scroll, and the next panel would
+   arrive instead of the rest of the course. Below the gate the panels are plain
+   stacked blocks and the torn edges carry the transitions on their own.
+*/
+.menu-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Contains the ghost word's drift and the tear's skirt. Safe on the sticky
+     element itself — it is an `overflow` on an *ancestor* that would break
+     sticky, and the stack above deliberately has none. */
+  overflow: hidden;
+}
+
+@media (min-width: 900px) and (min-height: 620px) {
+  .menu-panel {
+    position: sticky;
+    top: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+
+  /*
+     Dwell for the last course. A sticky box may only travel inside its
+     containing block, and with four panels of exactly one viewport each the
+     stack ends at the fourth one's natural position — so it has nowhere to
+     stick. Measured: at the scroll offset where Handhelds finally frames up,
+     every panel reported a top of -72px, meaning the whole stack had already
+     started leaving. The first three each hold still for a full viewport while
+     the next one climbs over them; the fourth would flash past.
+
+     One viewport of extra content in the stack gives it the same hold as its
+     siblings. It has to be content rather than `padding-bottom`, because a
+     sticky element is constrained by its containing block's content box and
+     padding would not move that edge. Nothing shows through the gap: the
+     fourth panel is stuck across the whole of it, and the closing block climbs
+     over it from below.
+  */
+  .menu-stack::after {
+    content: '';
+    display: block;
+    height: 100vh;
+    height: 100svh;
+  }
+}
+
+/* The paint starts a pixel inside the torn strip. Without the overlap, a
+   fractional device pixel ratio leaves a hairline of the panel below showing
+   between the tear's skirt and the field it is meant to be continuous with. */
+.menu-fieldcolor {
+  position: absolute;
+  inset: calc(var(--tear-h) - 1px) 0 0 0;
+  z-index: 0;
+  background-color: var(--paint);
+}
+
+.menu-tear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: var(--tear-h);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The hero's film grain at the strength Fresh uses. Over saturated paint it
+   reads as poster stock rather than as the hero's projector flicker. Inset past
+   the tear so it does not lay noise over the transparent part of the edge. */
+.menu-grain {
+  position: absolute;
+  inset: var(--tear-h) 0 0 0;
+  z-index: 3;
+  background-repeat: repeat;
+  background-size: 200px 200px;
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* Cropped by the panel's bottom edge rather than sitting above it, so the word
+   reads as printed ground the composition stands on. 6% is the ceiling: the
+   notes run at 85% cream, and any more lift under them takes that pair below
+   4.5:1 on the ochre panel. */
+.menu-ghost {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  overflow: hidden;
+  line-height: 0.74;
+  pointer-events: none;
+}
+
+.menu-ghost-track {
+  display: flex;
+  width: max-content;
+  animation: menu-ghost-drift 54s linear infinite;
+  will-change: transform;
+}
+
+.menu-ghost-word {
+  flex-shrink: 0;
+  padding-right: 0.16em;
+  color: #f4ebdf;
+  font-family: Anton, sans-serif;
+  font-size: clamp(112px, 21vw, 300px);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  opacity: 0.06;
+}
+
+/* The vertical offset lives in the keyframes rather than on the element,
+   because the animation drives `transform` and would otherwise replace it. */
+@keyframes menu-ghost-drift {
+  from {
+    transform: translate3d(0, 26%, 0);
+  }
+  to {
+    transform: translate3d(-50%, 26%, 0);
+  }
+}
+
+.menu-inner {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding-top: calc(var(--tear-h) + clamp(1.25rem, 3.5vh, 2.5rem));
+  padding-right: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-right));
+  padding-bottom: clamp(2.5rem, 6vh, 4rem);
+  padding-left: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-left));
+}
+
+/* Drawn at the same offset in every panel, so the stack slides behind it and it
+   appears to hold still while the colour changes. */
+.menu-rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(0.7rem, 2.2vw, 1.75rem);
+  margin-bottom: clamp(1.5rem, 4vh, 3rem);
+}
+
+.menu-rail-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #f4ebdf;
+  font-size: clamp(10px, 1.15vw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  /* 4.7:1 against the ochre panel, the lightest of the four. A floor, not a
+     taste call — anything lower fails the small-text threshold there. */
+  opacity: 0.82;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu-rail-item[data-on] {
+  opacity: 1;
+}
+
+.menu-rail-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: currentColor;
+  opacity: 0.35;
+  transition:
+    background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu-rail-item[data-on] .menu-rail-dot {
+  background-color: var(--accent);
+  opacity: 1;
+  transform: scale(1.5);
+}
+
+.menu-cols {
+  display: grid;
+  flex: 1;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(2rem, 5vh, 3rem);
+}
+
+/* Single column puts the plate first: the photograph is the invitation, and
+   below the two-column breakpoint a list opening the panel would bury it. */
+.menu-dishcol {
+  order: -1;
+}
+
+@media (min-width: 900px) {
+  .menu-cols {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: clamp(2rem, 5vw, 5rem);
+  }
+
+  .menu-dishcol {
+    order: 0;
+  }
+}
+
+.menu-head {
+  margin-bottom: clamp(1.25rem, 3.5vh, 2.25rem);
+}
+
+.menu-course {
+  margin: 0;
+  color: #f4ebdf;
+  font-family: Anton, sans-serif;
+  /* 96px ceiling. Above that a heading is shouting rather than sizing. */
+  font-size: clamp(38px, 6.2vw, 96px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.92;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+/* Kaushan is drawn to join, so it is never tracked and never set in caps — the
+   same reason the hero's wordmark is left as drawn. */
+.menu-script {
+  margin: clamp(0.35rem, 1vh, 0.7rem) 0 0;
+  color: var(--accent);
+  font-family: 'Kaushan Script', cursive;
+  font-size: clamp(20px, 2.5vw, 34px);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1;
+  text-transform: none;
+}
+
+.menu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The inset is permanent and deliberately generous. `clip-path` cannot animate
+   to or from `none`, so the resting state has to be a clip too — far enough
+   outside the box to be invisible, and wide enough that the brush overhang on
+   hover still falls inside it. */
+.menu-row {
+  position: relative;
+  padding: clamp(0.65rem, 1.5vh, 1.1rem) clamp(0.6rem, 1.4vw, 1.1rem);
+  clip-path: inset(-30% -12% -30% 0);
+}
+
+.menu-row + .menu-row {
+  border-top: 1px solid rgb(244 235 223 / 0.16);
+}
+
+/* Rasterised once by its own filter, then uncovered by a clip-path on this
+   wrapper. Scaling the SVG instead would re-run the turbulence every frame, and
+   clipping keeps the bristles their drawn width rather than smearing them. */
+.menu-fill {
+  position: absolute;
+  inset: -2% -1.5%;
+  z-index: 0;
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+  transition: clip-path 460ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.menu-row:hover .menu-fill {
+  clip-path: inset(0 0 0 0);
+}
+
+.menu-line {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: clamp(0.75rem, 2vw, 2rem);
+}
+
+.menu-name {
+  color: #f4ebdf;
+  font-family: Anton, sans-serif;
+  font-size: clamp(21px, 2.5vw, 36px);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  text-transform: uppercase;
+  transition: color 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Permanent Marker was loaded for the hero and never used. A price is the one
+   thing on a menu that gets changed by hand, and a marker face says so — it
+   also pairs with Anton on a real axis (brush against condensed grotesque)
+   rather than being a second sans nobody can tell apart. */
+.menu-price {
+  flex-shrink: 0;
+  color: #f4ebdf;
+  font-family: 'Permanent Marker', cursive;
+  font-size: clamp(18px, 1.9vw, 28px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: 1;
+  transition: color 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu-note {
+  position: relative;
+  z-index: 1;
+  display: block;
+  max-width: 54ch;
+  margin-top: 0.3rem;
+  color: #f4ebdf;
+  font-size: clamp(12.5px, 1.05vw, 14.5px);
+  line-height: 1.5;
+  /* 5.1:1 on the ochre panel. Every paint was chosen against this number. */
+  opacity: 0.85;
+  text-wrap: pretty;
+  transition:
+    color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Hard inversion rather than a tint: the paint arrives, the type flips to the
+   panel colour, and the row reads as printed on the stroke instead of sitting
+   over it. 0.85 on the note again — paint at that opacity over cream is 5.1:1,
+   the mirror of the number it holds at rest. */
+.menu-row:hover .menu-name,
+.menu-row:hover .menu-price {
+  color: var(--paint);
+}
+
+.menu-row:hover .menu-note {
+  color: var(--paint);
+  opacity: 0.85;
+}
+
+/* The rows are visible until an effect adds `data-armed`, so a headless render
+   or a background tab ships the finished section rather than an empty one. */
+.menu-panel[data-armed] .menu-row {
+  opacity: 0;
+  clip-path: inset(-30% 100% -30% 0);
+  transform: translate3d(-14px, 0, 0);
+}
+
+.menu-panel[data-armed][data-in] .menu-row {
+  opacity: 1;
+  clip-path: inset(-30% -12% -30% 0);
+  transform: none;
+  transition:
+    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 760ms cubic-bezier(0.16, 1, 0.3, 1);
+  /* Four rows at 95ms is 285ms of stagger — the list arrives as one gesture
+     rather than as four separate events. */
+  transition-delay: calc(var(--i, 0) * 95ms);
+}
+
+.menu-dish {
+  position: relative;
+  width: 100%;
+  max-width: min(440px, 100%);
+  margin: 0 auto;
+  aspect-ratio: 1 / 1;
+}
+
+.menu-blob {
+  position: absolute;
+  inset: 0;
+}
+
+/* The float is on its own layer because the plate's own transform is the
+   alpha-bounding-box correction, and a keyframe on `transform` would replace it
+   outright rather than compose with it. */
+.menu-floater {
+  position: absolute;
+  inset: 0;
+  animation: menu-plate-float var(--float, 3.6s) ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.menu-plate {
+  width: 100%;
+  height: 100%;
+  padding: 7%;
+  object-fit: contain;
+  object-position: center;
+  filter: drop-shadow(0 26px 30px rgb(23 17 14 / 0.45));
+}
+
+@keyframes menu-plate-float {
+  from {
+    transform: translateY(1.4%) rotate(-1.2deg);
+  }
+  to {
+    transform: translateY(-3.2%) rotate(1.2deg);
+  }
+}
+
+/* The sticky panels are positioned elements, so a static block after them would
+   paint underneath. z-index puts the full stop back on top. */
+.menu-close {
+  position: relative;
+  z-index: 1;
+  padding-top: calc(var(--tear-h) + clamp(2.5rem, 7vw, 5rem));
+  padding-bottom: clamp(3rem, 8vw, 6rem);
+  background-color: #f4ebdf;
+  color: #17110e;
+}
+
+.menu-close-inner {
+  position: relative;
+  z-index: 4;
+  max-width: 900px;
+  margin: 0 auto;
+  padding-right: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-right));
+  padding-left: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-left));
+  text-align: center;
+}
+
+.menu-close-title {
+  margin: 0 0 clamp(1.5rem, 4vw, 2.5rem);
+  font-family: Anton, sans-serif;
+  font-size: clamp(40px, 9vw, 96px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.94;
+  text-transform: uppercase;
+}
+
+/* A telephone is the only order channel this page can actually honour, so it is
+   the only thing the closing call to action promises. */
+.menu-cta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: clamp(0.6rem, 1.6vw, 1.1rem);
+  padding: clamp(0.85rem, 2vw, 1.25rem) clamp(1.4rem, 3.4vw, 2.4rem);
+  border-radius: 999px;
+  background-color: #17110e;
+  color: #f4ebdf;
+  text-decoration: none;
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu-cta:hover {
+  background-color: #9c2810;
+  transform: translateY(-2px);
+}
+
+.menu-cta:focus-visible {
+  outline: 3px solid #9c2810;
+  outline-offset: 4px;
+}
+
+.menu-cta-label {
+  font-family: Anton, sans-serif;
+  font-size: clamp(19px, 3vw, 30px);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.menu-cta-number {
+  font-family: 'Permanent Marker', cursive;
+  font-size: clamp(14px, 2vw, 20px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  opacity: 0.92;
+}
+
+.menu-hours {
+  margin: clamp(1rem, 2.5vw, 1.5rem) 0 0;
+  font-size: clamp(13px, 1.2vw, 15px);
+  line-height: 1.6;
+  opacity: 0.72;
+}
+
+.menu-sides {
+  margin-top: clamp(2.5rem, 7vw, 4.5rem);
+  padding-top: clamp(1.5rem, 4vw, 2.5rem);
+  border-top: 1px solid rgb(23 17 14 / 0.18);
+}
+
+.menu-sides-title {
+  margin: 0 0 clamp(0.85rem, 2vw, 1.25rem);
+  color: #9c2810;
+  font-family: 'Kaushan Script', cursive;
+  font-size: clamp(19px, 2.4vw, 30px);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.menu-sides-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(0.5rem, 1.4vw, 0.9rem) clamp(1rem, 3vw, 2rem);
+  margin: 0;
+  padding: 0;
+  font-size: clamp(14px, 1.4vw, 17px);
+  list-style: none;
+}
+
+.menu-sides-list b {
+  color: #9c2810;
+  font-family: 'Permanent Marker', cursive;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.menu-fineprint {
+  margin: clamp(1.75rem, 4vw, 2.5rem) 0 0;
+  font-size: clamp(11px, 1vw, 12.5px);
+  letter-spacing: 0.02em;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Unstacked. The flood is scroll-driven rather than animated, but four panels
+     sliding over each other is still unrequested movement, and a plain sequence
+     of colour blocks says the same thing without it. Declared after the sticky
+     rule so it wins at equal specificity. */
+  .menu-panel {
+    position: relative;
+  }
+
+  /* Nothing sticks any more, so the dwell spacer would be a viewport of empty
+     ink between the last course and the closing block. */
+  .menu-stack::after {
+    display: none;
+  }
+
+  .menu-ghost-track {
+    animation: none;
+    transform: translateY(26%);
+  }
+
+  .menu-floater {
+    animation: none;
+  }
+
+  .menu-row,
+  .menu-panel[data-armed] .menu-row,
+  .menu-panel[data-armed][data-in] .menu-row {
+    opacity: 1;
+    clip-path: inset(-30% -12% -30% 0);
+    transform: none;
+    transition: none;
+  }
+
+  /* The hover inversion still lands; it just lands instantly. */
+  .menu-cta,
+  .menu-fill,
+  .menu-name,
+  .menu-note,
+  .menu-price,
+  .menu-rail-dot,
+  .menu-rail-item {
+    transition: none;
+  }
+
+  .menu-cta:hover {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Come see the place — seven frames on an ink wall
+   ------------------------------------------------------------------------ */
+
+/* Ink, and deliberately the same ink Fresh's ticker ends on. The two surfaces
+   meet with no seam, so the marquee reads as this section opening up rather
+   than as a band between two blocks — which is why the wall needs no torn edge
+   of its own at the top. The Menu's first course supplies the next one. */
+.gal-section {
+  position: relative;
+  background-color: #17110e;
+  padding-top: clamp(3.5rem, 9vw, 7rem);
+  padding-bottom: clamp(3rem, 8vw, 6rem);
+  /* `clip`, not `hidden`: the ghost word drifts past both edges and has to be
+     contained, but `hidden` would make this a scroll container, and the Menu's
+     sticky stack is close enough downstream that keeping every section in the
+     page a non-scroller is the cheaper habit. */
+  overflow: clip;
+}
+
+/* Three layers under the content, in paint order: the ghost word on the floor,
+   the section's grain over it, everything else above both. */
+.gal-ghost {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  overflow: hidden;
+  line-height: 0.74;
+  pointer-events: none;
+}
+
+.gal-ghost-track {
+  display: flex;
+  width: max-content;
+  animation: gal-ghost-drift 64s linear infinite;
+  will-change: transform;
+}
+
+/* Fainter than the Menu's 6%: that word sits on saturated paint, this one on
+   near-black, where the same opacity reads as a much louder object. */
+.gal-ghost-word {
+  flex-shrink: 0;
+  color: #f4ebdf;
+  font-family: Anton, sans-serif;
+  font-size: clamp(112px, 21vw, 300px);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  white-space: pre;
+  text-transform: uppercase;
+  opacity: 0.045;
+}
+
+/* The offset lives in the keyframes rather than on the element, because the
+   animation drives `transform` and would otherwise replace it. -50% of a track
+   built from two identical halves lands the second copy exactly where the
+   first began. */
+@keyframes gal-ghost-drift {
+  from {
+    transform: translate3d(0, 26%, 0);
+  }
+  to {
+    transform: translate3d(-50%, 26%, 0);
+  }
+}
+
+.gal-field-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-repeat: repeat;
+  background-size: 200px 200px;
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.gal-head,
+.gal-wall,
+.gal-foot {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1400px;
+  margin-right: auto;
+  margin-left: auto;
+  padding-right: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-right));
+  padding-left: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-left));
+}
+
+.gal-head {
+  margin-bottom: clamp(2rem, 5vw, 3.5rem);
+}
+
+/* Two columns only once there is room for the support copy to be a column
+   rather than a narrow gutter of orphaned words. Below that they stack, and the
+   paragraph reads as a standfirst under the headline — which is the right
+   relationship on a phone anyway. `end` rather than `stretch`, so the
+   paragraph's last line lands on the script line's baseline instead of floating
+   at the top of a tall row. */
+@media (min-width: 900px) {
+  .gal-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    align-items: end;
+    column-gap: clamp(2rem, 6vw, 6rem);
+  }
+}
+
+.gal-aside {
+  margin-top: clamp(1.5rem, 4vw, 2.25rem);
+  padding-top: clamp(0.9rem, 2.2vw, 1.35rem);
+  /* The same hairline the closing row under the wall uses, so the two
+     horizontals read as one system rather than as two unrelated rules. */
+  border-top: 1px solid rgb(244 235 223 / 0.16);
+}
+
+@media (min-width: 900px) {
+  .gal-aside {
+    margin-top: 0;
+    /* Clear of the script line's descenders — Kaushan drops a long way below
+       its baseline, and a rule sitting at the same height would collide with
+       the tail of the y in "tuesday". */
+    margin-bottom: clamp(0.4rem, 1vw, 0.8rem);
+  }
+}
+
+.gal-aside-copy {
+  /* Wide enough that the copy reaches most of the way to the rule above it —
+     at 42ch it stopped 140px short and reopened a smaller version of the gap
+     this column exists to close — and still inside the readable measure. */
+  max-width: 54ch;
+  margin: 0;
+  color: #f4ebdf;
+  font-size: clamp(14px, 1.2vw, 17px);
+  line-height: 1.65;
+  /* 11:1 on ink. Body copy, so the small-text threshold applies. */
+  opacity: 0.74;
+  text-wrap: pretty;
+}
+
+/* `auto-fit` rather than a fixed two columns: it is two across the support
+   column on a desktop and drops to one on a narrow phone without a breakpoint
+   to maintain, and 140px is the width of the longest entry set at this size. */
+.gal-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: clamp(0.35rem, 0.9vw, 0.55rem) clamp(1rem, 2.5vw, 2rem);
+  margin: clamp(1rem, 2.5vw, 1.5rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gal-index-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+}
+
+/* The ochre again, not the red the kicker dots use. Those are decoration and
+   only owe 3:1; this is 12px text, which owes 4.5:1 — and #D6371C manages 4.1
+   on ink. */
+.gal-index-n {
+  color: #e8a93a;
+  font-family: 'Permanent Marker', cursive;
+  font-size: clamp(11px, 1vw, 13px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.gal-index-name {
+  color: #f4ebdf;
+  font-size: clamp(10.5px, 1vw, 12.5px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  /* 11.4:1 on ink. */
+  opacity: 0.74;
+}
+
+.gal-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(0.5rem, 1.4vw, 0.85rem);
+  margin: 0 0 clamp(0.9rem, 2.2vw, 1.4rem);
+  color: #f4ebdf;
+  font-size: clamp(10px, 1.15vw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  /* 11.6:1 on ink even at this opacity — the small-text threshold is the floor
+     for the whole section, not a number checked once on the headline. */
+  opacity: 0.62;
+}
+
+.gal-kicker-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #d6371c;
+}
+
+.gal-title {
+  margin: 0;
+  color: #f4ebdf;
+  font-family: Anton, sans-serif;
+  font-size: clamp(40px, 8.5vw, 128px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 0.88;
+  text-transform: uppercase;
+}
+
+.gal-title-line {
+  display: block;
+}
+
+/* `paint-order: stroke fill` for the reason the hero wordmark and Fresh's third
+   word both carry it — without it the stroke paints over the glyphs and erodes
+   them from the outside in, closing the counters in P and A at this weight.
+   The fill is transparent, so the whole letterform *is* the stroke. */
+.gal-outline {
+  color: transparent;
+  -webkit-text-stroke: 0.026em #f4ebdf;
+  paint-order: stroke fill;
+}
+
+/* Kaushan is drawn to join, so it is never tracked and never set in caps. The
+   ochre rather than the reds: 9.7:1 on ink against the red family's 4.1:1,
+   which a script face at this weight cannot afford. */
+.gal-script {
+  margin: clamp(0.6rem, 1.6vw, 1rem) 0 0;
+  color: #e8a93a;
+  font-family: 'Kaushan Script', cursive;
+  font-size: clamp(18px, 2.3vw, 32px);
+  font-weight: 400;
+  line-height: 1;
+}
+
+/*
+   The wall. Written as an ASCII map at each width rather than as fourteen
+   span rules, so the composition can be read — and re-hung — in the stylesheet.
+
+   Seven is an odd number and the layout leans on it: one frame four columns
+   wide carries the room, a banner four wide closes the wall, and the five
+   between them cascade down the right-hand side. Nothing lines up in a row of
+   equals, which is the whole point of using a mosaic instead of a carousel.
+
+   `aspect-ratio` on the grid rather than a fixed `grid-auto-rows`, because the
+   row height has to track the column width or every square cell stops being
+   square. Six columns and five rows separated by equal gutters are square at
+   very close to 6/5 — at a 1400px container that is 220px cells inside 20px
+   gutters, off by under two pixels.
+
+   Which is why the gutters live on `.gal-wall` and not here. Everything on this
+   page is `box-sizing: border-box`, so padding on the grid itself would be
+   inside the ratio: the same 4/5 measured across a box 80px wider than its
+   own columns, which came out 12% off square.
+*/
+.gal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'a'
+    'b'
+    'c'
+    'd'
+    'e'
+    'f'
+    'g';
+  gap: clamp(0.9rem, 3vw, 1.25rem);
+}
+
+@media (min-width: 640px) {
+  .gal-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(5, minmax(0, 1fr));
+    grid-template-areas:
+      'a a b b'
+      'a a c c'
+      'd d c c'
+      'e e f f'
+      'g g g g';
+    aspect-ratio: 4 / 5;
+  }
+}
+
+@media (min-width: 1024px) {
+  .gal-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      'a a a a b b'
+      'a a a a c c'
+      'd d e e c c'
+      'd d e e f f'
+      'g g g g f f';
+    aspect-ratio: 6 / 5;
+    gap: clamp(1rem, 1.5vw, 1.4rem);
+  }
+}
+
+.gal-tile {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  /* Only the single-column layout sizes itself; above 640px the grid's own rows
+     decide, and a ratio here would fight them. */
+  aspect-ratio: var(--ratio);
+}
+
+@media (min-width: 640px) {
+  .gal-tile {
+    aspect-ratio: auto;
+  }
+}
+
+/* Lifted so the hovered frame's straightened corners and its plate number pass
+   over its neighbours rather than under them. */
+.gal-tile:hover {
+  z-index: 5;
+}
+
+/* Half off the corner and printed on the ink, not on the photograph: a plate
+   number pencilled beside a contact sheet. The tile is `overflow: visible` and
+   the frame inside it is not, which is what lets the number hang out while the
+   image stays squared off. */
+.gal-n {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  transform: translate(-4%, -36%);
+  color: #f4ebdf;
+  font-family: Anton, sans-serif;
+  font-size: clamp(26px, 3.2vw, 58px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  opacity: 0.9;
+  pointer-events: none;
+  text-shadow: 0 2px 10px rgb(23 17 14 / 0.9);
+}
+
+.gal-shot {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  background-color: #241a15;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The frame straightens and lifts out of the wall — the same gesture Fresh's
+   plates make when their brush counter-rotates under them. Ease-out-expo: most
+   of the travel lands in the first third, which reads as quick without the
+   frame springing past its mark. */
+.gal-tile:hover .gal-shot {
+  transform: rotate(0deg) translateY(-7px) scale(1.014);
+}
+
+.gal-img,
+.gal-holder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.gal-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-color: var(--tone);
+  /* Greyscale underneath plus a hue laid over it through `color` is a duotone.
+     A plain tinted overlay is not the same thing — it would darken the frame
+     rather than replace what is left of its colour. */
+  mix-blend-mode: color;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A placeholder is already painted in the shot's own colours; washing it would
+   flatten the one thing it exists to show. */
+.gal-shot:has(.gal-holder) .gal-wash {
+  display: none;
+}
+
+.gal-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background-repeat: repeat;
+  background-size: 200px 200px;
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+/* The duotone and the caption are both gated on a real pointer. A touchscreen
+   has no hover to lift them with, and would otherwise be left with seven
+   permanently washed-out photographs and no captions at all. */
+@media (hover: hover) and (pointer: fine) {
+  /*
+     The two numbers that set how hard the wall is graded, and the pair most
+     worth retuning if the photographs are ever replaced.
+
+     They started at 0.82 / 0.62, which was sized for the problem a gallery
+     usually has: photographs shot in different rooms under different white
+     balances, needing to be forced into one set. This set does not have that
+     problem — every frame is already candle- and fire-lit, and at that strength
+     the grade was working against them, muting the one thing four of the seven
+     are actually about. Backed off to where the wash still knits the wall
+     together and calms the cool window in frame 05, while the flames, the
+     candles and the amber in the pour all survive it.
+  */
+  .gal-img {
+    filter: grayscale(0.6) contrast(1.06) brightness(0.94);
+    transition: filter 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .gal-wash {
+    opacity: 0.45;
+    transition: opacity 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .gal-tile:hover .gal-img {
+    filter: none;
+  }
+
+  .gal-tile:hover .gal-wash {
+    opacity: 0;
+  }
+
+  .gal-cap {
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+      opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .gal-tile:hover .gal-cap {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Tape, on the tile rather than inside the frame, so it hangs off the edge onto
+   the ink and the frame reads as stuck to the wall instead of printed with a
+   pale rectangle in the corner. */
+.gal-tape {
+  position: absolute;
+  z-index: 4;
+  width: clamp(64px, 11%, 132px);
+  height: clamp(17px, 2.2vw, 26px);
+  background-color: rgb(244 235 223 / 0.72);
+  box-shadow: 0 2px 8px rgb(23 17 14 / 0.5);
+  pointer-events: none;
+}
+
+.gal-tape-left {
+  top: 0;
+  left: clamp(1.5rem, 7%, 5rem);
+  transform: translateY(-52%) rotate(-3.5deg);
+}
+
+.gal-tape-right {
+  top: 0;
+  right: clamp(1.5rem, 7%, 5rem);
+  transform: translateY(-52%) rotate(2.5deg);
+}
+
+/* Ink at the bottom of the hero frame, torn line above it — the same
+   orientation the Menu's tear uses between two courses, so the largest
+   photograph dissolves into the section ground instead of ending on a rule. */
+.gal-tear {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  height: clamp(26px, 3.2vw, 58px);
+  pointer-events: none;
+}
+
+.gal-cap {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  padding: clamp(0.8rem, 2vw, 1.4rem);
+  background-image: linear-gradient(
+    to top,
+    rgb(23 17 14 / 0.9) 0%,
+    rgb(23 17 14 / 0.6) 46%,
+    rgb(23 17 14 / 0) 100%
+  );
+}
+
+.gal-cap-name {
+  display: block;
+  color: #f4ebdf;
+  font-family: Anton, sans-serif;
+  font-size: clamp(17px, 1.9vw, 30px);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.gal-cap-note {
+  display: block;
+  margin-top: 0.28rem;
+  color: #e8a93a;
+  font-family: 'Kaushan Script', cursive;
+  font-size: clamp(13px, 1.25vw, 19px);
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+/* --- The frames that have no photograph yet ---------------------------- */
+
+.gal-holder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8%;
+  text-align: center;
+}
+
+/* A trim line, so an empty frame reads as a frame waiting for its print rather
+   than as a block of colour someone forgot to fill. */
+.gal-holder::after {
+  content: '';
+  position: absolute;
+  inset: clamp(8px, 1.2vw, 16px);
+  border: 1px dashed rgb(244 235 223 / 0.34);
+  pointer-events: none;
+}
+
+.gal-holder-grain {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+  background-size: 200px 200px;
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+.gal-holder-n {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #f4ebdf;
+  font-family: Anton, sans-serif;
+  font-size: clamp(56px, 10vw, 150px);
+  font-weight: 400;
+  line-height: 1;
+  opacity: 0.15;
+}
+
+.gal-holder-brief {
+  position: relative;
+  z-index: 1;
+  max-width: 22ch;
+  color: #f4ebdf;
+  font-size: clamp(10px, 1.1vw, 13px);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  opacity: 0.92;
+}
+
+/* The filename the frame is waiting for, in the face this brand uses for
+   anything written by hand. Drop that file into `public/` and the placeholder
+   is gone — there is nothing else to change. */
+.gal-holder-file {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.55rem;
+  color: #f4ebdf;
+  font-family: 'Permanent Marker', cursive;
+  font-size: clamp(10px, 1vw, 13px);
+  line-height: 1;
+  opacity: 0.62;
+}
+
+/* --- Arrival ----------------------------------------------------------- */
+
+/*
+   A wipe rather than a fade, borrowed from the Menu's rows: each frame is
+   uncovered from one side, alternating, so the wall builds itself out of both
+   edges instead of sweeping across like a progress bar.
+
+   The resting clip is inset well *outside* the tile rather than `none`, because
+   `clip-path` cannot animate to or from `none` — and it has to clear the plate
+   number and the tape, both of which hang past the tile's own box.
+
+   Frames are visible until the observer adds `is-armed`, so a headless render
+   or a background tab ships the finished wall rather than an empty one.
+*/
+.gal-grid.is-armed .gal-tile {
+  opacity: 0;
+  clip-path: var(--from);
+  transform: translate3d(0, 22px, 0);
+}
+
+.gal-grid.is-armed.is-in .gal-tile {
+  opacity: 1;
+  clip-path: inset(-45% -45% -45% -45%);
+  transform: none;
+  transition:
+    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 820ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 820ms cubic-bezier(0.16, 1, 0.3, 1);
+  /* Seven frames at 85ms is under 600ms of stagger — the wall arrives as one
+     gesture rather than as seven separate events. */
+  transition-delay: calc(var(--i, 0) * 85ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gal-ghost-track {
+    animation: none;
+    transform: translateY(26%);
+  }
+
+  .gal-grid.is-armed .gal-tile,
+  .gal-grid.is-armed.is-in .gal-tile {
+    opacity: 1;
+    clip-path: inset(-45% -45% -45% -45%);
+    transform: none;
+    transition: none;
+  }
+
+  /* The tilts stay — they are how the wall is hung, not movement. What goes is
+     the straightening, the lift, and every crossfade. */
+  .gal-shot,
+  .gal-tile:hover .gal-shot {
+    transform: rotate(var(--tilt, 0deg));
+    transition: none;
+  }
+
+  .gal-cap,
+  .gal-img,
+  .gal-wash {
+    transition: none;
+  }
+}
+
+.gal-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: clamp(1.5rem, 4vw, 2.5rem);
+  padding-top: clamp(1rem, 2.5vw, 1.5rem);
+  border-top: 1px solid rgb(244 235 223 / 0.16);
+  color: #f4ebdf;
+  font-size: clamp(10px, 1.1vw, 12.5px);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.gal-foot-count {
+  font-family: 'Permanent Marker', cursive;
+  font-size: clamp(13px, 1.5vw, 18px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
