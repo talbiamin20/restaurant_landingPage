@@ -1,20 +1,64 @@
 @import 'tailwindcss';
 
-/* `min-height`, not `height`: the page is no longer a single screen. A fixed
-   `height: 100%` on `#root` would leave every section past the hero hanging
-   outside its own box, so `.hero-root`'s `100dvh` would be measured against a
-   viewport-height parent while the sections below it overflow. */
-html,
-body,
-#root {
-  min-height: 100%;
+:root {
+  --ink: #17110e;
+  --cream: #f4ebdf;
+  --tomato: #c7431a;
+  --red: #a81e14;
+  --anton: 'Anton', 'Arial Narrow', sans-serif;
+  --script: 'Kaushan Script', cursive;
+  --mono: 'DM Mono', ui-monospace, monospace;
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --gut: max(clamp(1.1rem, 4vw, 4rem), env(safe-area-inset-left));
 }
+
+html {
+  background: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+html { overflow-x: clip; }
+html.lenis { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
 
 body {
   margin: 0;
-  font-family: 'Inter', sans-serif;
+  color: var(--cream);
+  font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
+
+h1, h2, h3, h4, p, ul, figure { margin: 0; padding: 0; }
+ul { list-style: none; }
+button { color: inherit; font: inherit; }
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+section:focus { outline: none; }
+
+#svh-probe {
+  position: fixed;
+  height: 100vh;
+  height: 100svh;
+  width: 0;
+  visibility: hidden;
+}
+
+.skip {
+  position: fixed;
+  left: 1rem;
+  top: -5rem;
+  z-index: 50;
+  padding: 0.8rem 1.2rem;
+  border-radius: 99px;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+}
+.skip:focus { top: 1rem; }
 
 /* ---------------------------------------------------------------------------
    Cutlery cursors: a spoon to browse with, a fork for anything you can click.
@@ -56,1642 +100,487 @@ select {
   cursor: url('/cursor-fork.png') 7 0, pointer;
 }
 
-/* `100vh` on mobile means "viewport with the URL bar hidden", so the bottom bar
-   sits under the browser chrome on first paint. `svh` is the always-visible
-   height; the outer shell uses `dvh` so the background still covers the gap
-   once the chrome retracts. Both keep a `vh` fallback for older engines. */
-.hero-root {
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
-.hero-frame {
+/* ---------------------------------------------------------------------------
+   Layers. One WebGL canvas floats between two sheets of every section: the back
+   sheet (z 1) is printed behind the food, the front sheet (z 3) over it.
+   Sections themselves never get a z-index, or they would swallow the sandwich.
+   ------------------------------------------------------------------------ */
+.stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
   height: 100vh;
   height: 100svh;
-}
-
-/* Fluid gutters: width-driven, capped by height so a landscape phone does not
-   spend a third of its 390px on padding. `max(..., env(...))` clears the
-   notch, home indicator and rounded corners on iOS. */
-.hero-bar {
-  padding-left: max(clamp(1rem, min(7.5vw, 12vh), 6rem), env(safe-area-inset-left));
-  padding-right: max(clamp(1rem, 3.5vw, 2.5rem), env(safe-area-inset-right));
-  padding-bottom: max(clamp(1.25rem, min(6vw, 9vh), 5rem), env(safe-area-inset-bottom));
-}
-
-.hero-brand {
-  top: max(clamp(1rem, 3vh, 1.5rem), env(safe-area-inset-top));
-  left: max(clamp(1rem, 4vw, 2rem), env(safe-area-inset-left));
-}
-
-/* Sticker wordmark: white body, contrasting keyline, offset shadow.
-   `paint-order: stroke fill` is what makes it work — without it the stroke
-   paints *over* the glyphs and erodes them from the outside in, which at this
-   weight closes up the counters in D, O and the Cs. With it, the stroke sits
-   behind the fill and grows outward instead, so only half the declared width
-   is visible: 0.03em here reads as a 0.015em outline.
-   Half what Anton carried, because an outline grows every contour by the same
-   amount while a brush script is defined by the contrast between its thick
-   downstrokes and its hairline joins. Adding a fixed width to both compresses
-   that ratio — the hairlines gain the largest share and the modulation flattens
-   toward a uniform slab. It also closes the small counters in e, o and c first.
-   Both the stroke and the shadow are in em so the whole treatment tracks the
-   fluid font size. */
-.hero-wordmark {
-  -webkit-text-stroke-width: 0.03em;
-  paint-order: stroke fill;
-  text-shadow: 0 0.018em 0.035em rgba(0, 0, 0, 0.32);
-}
-
-/* The centre plate breathes. `translateY` is a percentage of the plate's own
-   box, so the travel scales with the dish instead of being a fixed pixel hop
-   that reads as huge on a phone and invisible on a desktop. It only ever rises
-   — the plate sits deliberately close to the bottom edge, and a downward half
-   would push the food further into the crop. */
-@keyframes hero-float {
-  from {
-    transform: translateY(0);
-  }
-  to {
-    transform: translateY(-2%);
-  }
-}
-
-.hero-float {
-  animation: hero-float 3.2s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-float {
-    animation: none;
-  }
-}
-
-/* Below this there is no vertical room for the lede without it colliding with
-   the plates — landscape phones and short desktop windows. */
-@media (max-height: 559px), (max-width: 359px) {
-  .hero-lede {
-    display: none;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Fresh / Hot / Now
-   ------------------------------------------------------------------------ */
-
-/* Published by the hero on every carousel change. The default matches
-   IMAGES[0] so the wave divider is painted on the very first frame, before
-   React has mounted and the effect has run. */
-:root {
-  --dish: #c7431a;
-}
-
-/* The band the waves live in. Its background is the hero's colour and the
-   crests are cream, so this reads as the hero bleeding down into the section
-   rather than as a separate stripe between them. The transition matches the
-   hero's own 650ms colour crossfade — any other duration and the divider
-   visibly lags the background it is supposed to be continuous with. */
-.fresh-wave {
-  position: relative;
   z-index: 2;
-  width: 100%;
-  height: clamp(56px, 7vw, 112px);
-  /* `hidden`, not `clip`: the tracks are twice as wide as this box and slide,
-     so without a clip they would widen the page. The section above uses `clip`
-     because it must not become a scroll container for the title's view()
-     timeline; this band contains no scroll-driven animation, so either works
-     and `hidden` is the better-supported of the two. */
-  overflow: hidden;
-  background-color: var(--dish);
-  transition: background-color 650ms cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none;
 }
 
-.fresh-wave-track {
-  position: absolute;
+.scene { position: relative; display: grid; }
+.pin {
+  grid-area: 1 / 1;
+  position: sticky;
   top: 0;
-  left: 0;
-  height: 100%;
-  /* Twice the band so there is always a second copy queued to the right of the
-     one on screen; the drift never exposes an empty edge. */
-  width: 200%;
-  will-change: transform;
-}
-
-/* Riding higher than the front layer is what puts it behind: its crests break
-   above the solid wave instead of hiding underneath it. */
-.fresh-wave-back {
-  top: -14%;
-  opacity: 0.45;
-  animation: fresh-wave-drift 19s linear infinite;
-}
-
-.fresh-wave-front {
-  animation: fresh-wave-drift-reverse 13s linear infinite;
-}
-
-/* -50% of a 200%-wide track is exactly two of the four periods. */
-@keyframes fresh-wave-drift {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes fresh-wave-drift-reverse {
-  from {
-    transform: translateX(-50%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fresh-wave-back,
-  .fresh-wave-front {
-    animation: none;
-  }
-
-  /* The hero sets its own colour transition to 0ms under reduced motion, so
-     leaving 650ms here would have the divider crossfading against a background
-     that had already cut. */
-  .fresh-wave {
-    transition: none;
-  }
-}
-
-/* Outlined third word. `paint-order: stroke fill` for the same reason as the
-   hero wordmark — otherwise the stroke paints over the glyph edges and eats
-   inward, closing up the counters in O and W at this weight. The fill is
-   transparent, so the whole letterform *is* the stroke. */
-.fresh-outline {
-  color: transparent;
-  -webkit-text-stroke: 0.035em #17110e;
-  paint-order: stroke fill;
-}
-
-/* Scroll-in. Everything shares one transition and staggers via an inline
-   `transition-delay`, so the section arrives as one gesture. */
-.fresh-reveal {
-  opacity: 0;
-  transform: translateY(26px);
-  transition:
-    opacity 700ms cubic-bezier(0.4, 0, 0.2, 1),
-    transform 700ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.fresh-reveal.is-in {
-  opacity: 1;
-  transform: none;
-}
-
-/* The title is scrubbed by the scrollbar rather than fired once: each word is
-   tied to its own view() timeline, so the three of them assemble as you scroll
-   down and come apart again as you scroll back up.
-   The stagger is three offset `animation-range`s, not three delays —
-   `animation-delay` on a scroll timeline is still measured in milliseconds and
-   would simply never elapse.
-   `cover` (first pixel visible → last pixel visible) rather than `entry`: the
-   entry phase is only as long as the element is tall, so a 125px headline
-   would snap through the whole move in 125px of scroll. `cover 4%`–`46%` of a
-   ~845px range spreads it over roughly 350px of travel instead.
-   This whole block is an enhancement — where view() is unsupported the words
-   keep the IntersectionObserver reveal every other element in the section
-   uses. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .fresh-title-word {
-      /* Hand opacity and transform to the animation. The fallback transition
-         would otherwise fight it every frame of the scrub. */
-      transition: none;
-      animation-timeline: view();
-      animation-fill-mode: both;
-      animation-timing-function: linear;
-    }
-
-    /* The outer two swing in from their own side of the page and the middle
-       one punches out from the centre, so the headline builds toward the word
-       that carries the brush swipe. */
-    .fresh-title-word:nth-child(1) {
-      animation-name: fresh-word-left;
-      animation-range: cover 4% cover 30%;
-      transform-origin: left center;
-    }
-
-    .fresh-title-word:nth-child(2) {
-      animation-name: fresh-word-pop;
-      animation-range: cover 10% cover 38%;
-    }
-
-    .fresh-title-word:nth-child(3) {
-      animation-name: fresh-word-right;
-      animation-range: cover 16% cover 46%;
-      transform-origin: right center;
-    }
-  }
-}
-
-@keyframes fresh-word-left {
-  from {
-    opacity: 0;
-    transform: translate3d(-40%, 0, 0) rotate(-5deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Scaling this word takes the brush swipe with it — the paint is a child of
-   the span, so the word and its background arrive as one object. */
-@keyframes fresh-word-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.5) rotate(7deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes fresh-word-right {
-  from {
-    opacity: 0;
-    transform: translate3d(40%, 0, 0) rotate(5deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* The centre column is given a fifth more room than its neighbours. Three
-   equal columns capped the middle plate at its siblings' width no matter what
-   `max-width` it asked for, which flattened the stagger that card exists to
-   create. `minmax(0, …)` because a grid track's default `auto` minimum
-   refuses to shrink below its content, which would push the row wider than
-   the container on small screens. */
-.fresh-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 640px) {
-  .fresh-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr) minmax(0, 1fr);
-    align-items: end;
-  }
-}
-
-/* The paint reacts with the food: the blob swells and counter-rotates while
-   the plate lifts out of it, so the two layers separate on hover instead of
-   moving as one flat card. Ease-out-expo — nearly all of the travel lands in
-   the first third of the duration, which is what makes the lift feel quick
-   without the plate springing past its mark. */
-.fresh-plate,
-.fresh-brush {
-  transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.fresh-card:hover .fresh-plate {
-  /* `scale` here multiplies the per-image `fit` correction set inline, so the
-     three plates keep their equalised footprint through the lift. */
-  transform: translateY(-16px) rotate(-3deg) scale(1.06);
-}
-
-.fresh-card:hover .fresh-brush {
-  transform: rotate(0deg) scale(1.07);
-}
-
-@keyframes fresh-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-.fresh-marquee {
-  animation: fresh-marquee 26s linear infinite;
-  will-change: transform;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fresh-reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
-  .fresh-plate,
-  .fresh-brush,
-  .fresh-card:hover .fresh-plate,
-  .fresh-card:hover .fresh-brush {
-    transition: none;
-  }
-
-  .fresh-marquee {
-    animation: none;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   The Menu — four courses, four colours, one fold each
-   ------------------------------------------------------------------------ */
-
-/* Anchor jumps land here from the hero's ORDER NOW, so give them somewhere to
-   travel from. Guarded, because a smooth scroll is exactly the kind of
-   unrequested movement `prefers-reduced-motion` exists to switch off. */
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
-/* Ink, because the first panel's torn edge is transparent above the tear and
-   whatever sits behind it shows through. Fresh ends on its ink ticker, so the
-   colour reads as that band continuing under the paint rather than as a gap. */
-.menu-section {
-  --tear-h: clamp(34px, 4.4vw, 84px);
-  position: relative;
-  background-color: #17110e;
-  font-family: 'Inter', sans-serif;
-}
-
-/*
-   The flood. Every panel is sticky at the top of the stack, and the stack is
-   their shared containing block — so panel one locks to the viewport top and
-   stays there while two, three and four slide up over it in turn and lock in
-   the same place. Later siblings paint over earlier ones, which is what makes
-   each arriving colour cover the one before it instead of sliding underneath.
-
-   Nothing here is an animation: the travel is the scrollbar. That is the point.
-   A JS-driven colour crossfade would have to guess at scroll velocity, would
-   drop frames on a trackpad fling, and would need unwinding on the way back up.
-
-   Sticky is gated on having both the width for the two-column layout and the
-   height to show a whole course at once. A stuck panel taller than the viewport
-   would hide its own last row — you would scroll, and the next panel would
-   arrive instead of the rest of the course. Below the gate the panels are plain
-   stacked blocks and the torn edges carry the transitions on their own.
-*/
-.menu-panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  /* Contains the ghost word's drift and the tear's skirt. Safe on the sticky
-     element itself — it is an `overflow` on an *ancestor* that would break
-     sticky, and the stack above deliberately has none. */
+  height: 100vh;
+  height: 100svh;
   overflow: hidden;
 }
+.pin-back { z-index: 1; }
+.pin-front { z-index: 3; pointer-events: none; }
+.pin-front a, .pin-front button { pointer-events: auto; }
 
-@media (min-width: 900px) and (min-height: 620px) {
-  .menu-panel {
-    position: sticky;
-    top: 0;
-    min-height: 100vh;
-    min-height: 100svh;
-  }
-
-  /*
-     Dwell for the last course. A sticky box may only travel inside its
-     containing block, and with four panels of exactly one viewport each the
-     stack ends at the fourth one's natural position — so it has nowhere to
-     stick. Measured: at the scroll offset where Handhelds finally frames up,
-     every panel reported a top of -72px, meaning the whole stack had already
-     started leaving. The first three each hold still for a full viewport while
-     the next one climbs over them; the fourth would flash past.
-
-     One viewport of extra content in the stack gives it the same hold as its
-     siblings. It has to be content rather than `padding-bottom`, because a
-     sticky element is constrained by its containing block's content box and
-     padding would not move that edge. Nothing shows through the gap: the
-     fourth panel is stuck across the whole of it, and the closing block climbs
-     over it from below.
-  */
-  .menu-stack::after {
-    content: '';
-    display: block;
-    height: 100vh;
-    height: 100svh;
-  }
-}
-
-/* The paint starts a pixel inside the torn strip. Without the overlap, a
-   fractional device pixel ratio leaves a hairline of the panel below showing
-   between the tear's skirt and the field it is meant to be continuous with. */
-.menu-fieldcolor {
+.tear {
   position: absolute;
-  inset: calc(var(--tear-h) - 1px) 0 0 0;
-  z-index: 0;
-  background-color: var(--paint);
-}
-
-.menu-tear {
-  position: absolute;
-  top: 0;
-  right: 0;
   left: 0;
-  z-index: 2;
-  height: var(--tear-h);
-  overflow: hidden;
-  pointer-events: none;
-}
-
-/* The hero's film grain at the strength Fresh uses. Over saturated paint it
-   reads as poster stock rather than as the hero's projector flicker. Inset past
-   the tear so it does not lay noise over the transparent part of the edge. */
-.menu-grain {
-  position: absolute;
-  inset: var(--tear-h) 0 0 0;
-  z-index: 3;
-  background-repeat: repeat;
-  background-size: 200px 200px;
-  opacity: 0.3;
-  pointer-events: none;
-}
-
-/* Cropped by the panel's bottom edge rather than sitting above it, so the word
-   reads as printed ground the composition stands on. 6% is the ceiling: the
-   notes run at 85% cream, and any more lift under them takes that pair below
-   4.5:1 on the ochre panel. */
-.menu-ghost {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 1;
-  overflow: hidden;
-  line-height: 0.74;
-  pointer-events: none;
-}
-
-.menu-ghost-track {
-  display: flex;
-  width: max-content;
-  animation: menu-ghost-drift 54s linear infinite;
-  will-change: transform;
-}
-
-.menu-ghost-word {
-  flex-shrink: 0;
-  padding-right: 0.16em;
-  color: #f4ebdf;
-  font-family: Anton, sans-serif;
-  font-size: clamp(112px, 21vw, 300px);
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-  text-transform: uppercase;
-  opacity: 0.06;
-}
-
-/* The vertical offset lives in the keyframes rather than on the element,
-   because the animation drives `transform` and would otherwise replace it. */
-@keyframes menu-ghost-drift {
-  from {
-    transform: translate3d(0, 26%, 0);
-  }
-  to {
-    transform: translate3d(-50%, 26%, 0);
-  }
-}
-
-.menu-inner {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
+  bottom: calc(100% - 1px);
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
-  padding-top: calc(var(--tear-h) + clamp(1.25rem, 3.5vh, 2.5rem));
-  padding-right: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-right));
-  padding-bottom: clamp(2.5rem, 6vh, 4rem);
-  padding-left: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-left));
+  height: clamp(28px, 5vw, 72px);
+  display: block;
 }
 
-/* Drawn at the same offset in every panel, so the stack slides behind it and it
-   appears to hold still while the colour changes. */
-.menu-rail {
-  display: flex;
-  flex-wrap: wrap;
+html:not([data-gl='off']) .gl-off { display: none !important; }
+html[data-gl='off'] .gl-only { display: none !important; }
+
+/* ---------- shared pieces ---------- */
+.price {
+  font-family: var(--anton);
+  font-size: clamp(1.7rem, 2.4vw, 2.3rem);
+  line-height: 1;
+}
+
+.add {
+  display: inline-flex;
   align-items: center;
-  gap: clamp(0.7rem, 2.2vw, 1.75rem);
-  margin-bottom: clamp(1.5rem, 4vh, 3rem);
+  justify-content: center;
+  gap: 0.4rem;
+  height: 44px;
+  min-width: 96px;
+  padding: 0 1rem 0 0.75rem;
+  border: 2px solid currentColor;
+  border-radius: 99px;
+  background: transparent;
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  transition: background-color 0.25s, color 0.25s, transform 0.25s var(--out);
+  -webkit-tap-highlight-color: transparent;
+}
+.add:active { transform: scale(0.95); }
+.add-wide {
+  height: 54px;
+  min-width: 172px;
+  padding: 0 1.5rem 0 1.15rem;
+  background: var(--cream);
+  border-color: var(--cream);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.add-on { padding: 0; gap: 0; justify-content: space-between; animation: add-pop 0.4s var(--out); }
+.add-on:active { transform: none; }
+.add-on button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  border-radius: 99px;
+}
+.add-wide.add-on button { width: 54px; }
+.add-on output { min-width: 1.2ch; text-align: center; font-weight: 700; animation: add-count 0.35s var(--out); }
+@keyframes add-pop { from { transform: scale(0.88); } }
+@keyframes add-count { from { transform: translateY(-60%); opacity: 0; } }
+
+.round {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  transition: background-color 0.25s, color 0.25s;
 }
 
-.menu-rail-item {
+@media (hover: hover) {
+  button.add:hover { background: var(--cream); border-color: var(--cream); color: var(--ink); }
+  button.add-wide:hover { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+  .add-on button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+  .round:hover { background: var(--cream); border-color: var(--cream); color: var(--ink); }
+}
+
+.offer { position: absolute; left: var(--gut); top: 50%; translate: 0 -50%; max-width: min(46vw, 640px); visibility: hidden; }
+.offer h3 {
+  font-family: var(--anton);
+  font-weight: 400;
+  font-size: clamp(3rem, min(7.4vw, 15vh), 8rem);
+  line-height: 0.98;
+  text-transform: uppercase;
+}
+.offer p { margin-top: 1.1rem; font-size: clamp(1rem, 1.25vw, 1.2rem); line-height: 1.5; max-width: 34ch; }
+.offer-buy { display: flex; align-items: center; gap: 1.2rem; margin-top: 1.6rem; }
+.offer-buy .price { font-size: clamp(2.2rem, 3vw, 3rem); }
+.offer-ink { color: var(--ink); }
+.offer-ink .add-wide { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+@media (hover: hover) {
+  .offer-ink button.add-wide:hover { background: var(--red); border-color: var(--red); }
+}
+
+/* ---------- nav ---------- */
+.nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.6vw, 2.4rem);
+  height: 76px;
+  padding: 0 var(--gut);
+  color: var(--cream);
+  transition: color 0.35s;
+}
+.nav[data-tone='ink'] { color: var(--ink); }
+.nav-brand { font-family: var(--script); font-size: 1.7rem; line-height: 1; margin-right: auto; }
+.nav-links { display: flex; gap: clamp(1rem, 2.2vw, 2rem); font-weight: 500; font-size: 0.95rem; }
+.nav-links a { padding: 0.7rem 0; background: linear-gradient(currentColor, currentColor) 0 82% / 0 2px no-repeat; transition: background-size 0.4s var(--out); }
+.nav-links a[aria-current], .nav-links a:hover { background-size: 100% 2px; }
+.nav-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 44px;
+  padding: 0 1.1rem;
+  border: 2px solid currentColor;
+  border-radius: 99px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+}
+.nav-order[data-full] { background: var(--cream); border-color: var(--cream); color: var(--ink); }
+.nav[data-tone='ink'] .nav-order[data-full] { background: var(--ink); border-color: var(--ink); color: var(--cream); }
+.nav-order b { animation: add-count 0.4s var(--out); }
+
+/* ---------- hero ---------- */
+.hero {
+  --tear: clamp(28px, 5vw, 72px);
+  position: relative;
+  height: calc(100vh + var(--tear));
+  height: calc(100svh + var(--tear));
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* The next dish's colour spreads out from under the plate. */
+.hero-flood { position: absolute; inset: 0; animation: flood 0.95s cubic-bezier(0.6, 0, 0.2, 1) both; }
+@keyframes flood {
+  from { clip-path: circle(0 at 50% 68%); }
+  to { clip-path: circle(120vmax at 50% 68%); }
+}
+.hero-word {
+  position: absolute;
+  z-index: 1;
+  inset: clamp(4.4rem, 11vh, 7.5rem) 0 auto;
+  display: flex;
+  justify-content: center;
+  font-family: var(--script);
+  font-size: clamp(64px, min(23.5vw, 56vh), 440px);
+  line-height: 1;
+  color: #fff;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* The face hangs off its own box to the right; this puts it back in the middle. */
+.hero-word::before { content: ''; width: 0; margin-left: -0.1em; }
+.hero-word span { display: block; animation: rise 1s var(--out) calc(var(--i) * 45ms) backwards; }
+@keyframes rise { from { transform: translateY(0.5em) rotate(9deg); opacity: 0; } }
+
+/* Sized and placed to sit exactly where the 3D pizza will wake up: same centre,
+   same width, same camera angle. When the stage is ready the two swap. */
+.hero-flat {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 67.5svh;
+  width: min(70.8svh, 47.2vw);
+  transform: translate(-49.7%, -51.7%);
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+@media (max-aspect-ratio: 19/20) {
+  .hero-flat { top: 49svh; width: min(57svh, 109vw); max-width: none; }
+}
+html[data-gl='on'] .hero-flat { opacity: 0; }
+
+.hero-front {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 var(--tear);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2rem;
+  padding: 0 var(--gut) max(clamp(1.4rem, 5vh, 3.4rem), env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.hero-front a, .hero-front button { pointer-events: auto; }
+.hero-info { width: min(27vw, 380px); }
+.hero-dish { animation: slip 0.6s var(--out); }
+@keyframes slip { from { transform: translateY(24px); opacity: 0; } }
+.hero-name { font-family: var(--anton); text-transform: uppercase; font-size: clamp(1.9rem, 3.1vw, 3.3rem); line-height: 1.04; }
+.hero-note { margin-top: 0.6rem; line-height: 1.5; font-size: clamp(0.95rem, 1.1vw, 1.08rem); }
+.hero-buy { display: flex; align-items: center; gap: 1.1rem; margin-top: 1.2rem; }
+.hero-side { display: grid; justify-items: end; gap: 1.5rem; }
+.hero-pick { display: flex; align-items: center; gap: 0.7rem; }
+.hero-pick ul { display: flex; }
+.hero-pick li button { height: 44px; padding: 0 0.6rem; font-weight: 600; font-size: 0.95rem; opacity: 0.72; transition: opacity 0.3s; }
+.hero-pick li button::after { content: ''; display: block; height: 3px; margin-top: 3px; border-radius: 3px; background: currentColor; transform: scaleX(0); transition: transform 0.45s var(--out); }
+.hero-pick li button[aria-pressed='true'], .hero-pick li button:hover { opacity: 1; }
+.hero-pick li button[aria-pressed='true']::after { transform: none; }
+.hero-menu {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: #f4ebdf;
-  font-size: clamp(10px, 1.15vw, 12px);
-  font-weight: 600;
-  letter-spacing: 0.2em;
+  font-family: var(--anton);
   text-transform: uppercase;
-  /* 4.7:1 against the ochre panel, the lightest of the four. A floor, not a
-     taste call — anything lower fails the small-text threshold there. */
-  opacity: 0.82;
-  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  font-size: clamp(1.9rem, 3.1vw, 3.3rem);
+  line-height: 1;
 }
+.hero-menu svg { width: 0.8em; height: 0.8em; transition: transform 0.4s var(--out); }
+.hero-menu:hover svg { transform: translateY(0.16em); }
 
-.menu-rail-item[data-on] {
-  opacity: 1;
-}
-
-.menu-rail-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background-color: currentColor;
-  opacity: 0.35;
-  transition:
-    background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.menu-rail-item[data-on] .menu-rail-dot {
-  background-color: var(--accent);
-  opacity: 1;
-  transform: scale(1.5);
-}
-
-.menu-cols {
+/* ---------- the slice ---------- */
+.slice { height: 380vh; background: var(--cream); color: var(--ink); }
+.slice-words {
+  position: absolute;
+  inset: 0;
   display: grid;
-  flex: 1;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(2rem, 5vh, 3rem);
-}
-
-/* Single column puts the plate first: the photograph is the invitation, and
-   below the two-column breakpoint a list opening the panel would bury it. */
-.menu-dishcol {
-  order: -1;
-}
-
-@media (min-width: 900px) {
-  .menu-cols {
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    gap: clamp(2rem, 5vw, 5rem);
-  }
-
-  .menu-dishcol {
-    order: 0;
-  }
-}
-
-.menu-head {
-  margin-bottom: clamp(1.25rem, 3.5vh, 2.25rem);
-}
-
-.menu-course {
-  margin: 0;
-  color: #f4ebdf;
-  font-family: Anton, sans-serif;
-  /* 96px ceiling. Above that a heading is shouting rather than sizing. */
-  font-size: clamp(38px, 6.2vw, 96px);
+  align-content: center;
+  justify-items: center;
+  font-family: var(--anton);
   font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 0.92;
-  text-transform: uppercase;
-  text-wrap: balance;
-}
-
-/* Kaushan is drawn to join, so it is never tracked and never set in caps — the
-   same reason the hero's wordmark is left as drawn. */
-.menu-script {
-  margin: clamp(0.35rem, 1vh, 0.7rem) 0 0;
-  color: var(--accent);
-  font-family: 'Kaushan Script', cursive;
-  font-size: clamp(20px, 2.5vw, 34px);
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1;
-  text-transform: none;
-}
-
-.menu-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The inset is permanent and deliberately generous. `clip-path` cannot animate
-   to or from `none`, so the resting state has to be a clip too — far enough
-   outside the box to be invisible, and wide enough that the brush overhang on
-   hover still falls inside it. */
-.menu-row {
-  position: relative;
-  padding: clamp(0.65rem, 1.5vh, 1.1rem) clamp(0.6rem, 1.4vw, 1.1rem);
-  clip-path: inset(-30% -12% -30% 0);
-}
-
-.menu-row + .menu-row {
-  border-top: 1px solid rgb(244 235 223 / 0.16);
-}
-
-/* Rasterised once by its own filter, then uncovered by a clip-path on this
-   wrapper. Scaling the SVG instead would re-run the turbulence every frame, and
-   clipping keeps the bristles their drawn width rather than smearing them. */
-.menu-fill {
-  position: absolute;
-  inset: -2% -1.5%;
-  z-index: 0;
-  clip-path: inset(0 100% 0 0);
-  pointer-events: none;
-  transition: clip-path 460ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.menu-row:hover .menu-fill {
-  clip-path: inset(0 0 0 0);
-}
-
-.menu-line {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: clamp(0.75rem, 2vw, 2rem);
-}
-
-.menu-name {
-  color: #f4ebdf;
-  font-family: Anton, sans-serif;
-  font-size: clamp(21px, 2.5vw, 36px);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1.05;
-  text-transform: uppercase;
-  transition: color 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Permanent Marker was loaded for the hero and never used. A price is the one
-   thing on a menu that gets changed by hand, and a marker face says so — it
-   also pairs with Anton on a real axis (brush against condensed grotesque)
-   rather than being a second sans nobody can tell apart. */
-.menu-price {
-  flex-shrink: 0;
-  color: #f4ebdf;
-  font-family: 'Permanent Marker', cursive;
-  font-size: clamp(18px, 1.9vw, 28px);
-  font-variant-numeric: tabular-nums;
-  font-weight: 400;
-  line-height: 1;
-  transition: color 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.menu-note {
-  position: relative;
-  z-index: 1;
-  display: block;
-  max-width: 54ch;
-  margin-top: 0.3rem;
-  color: #f4ebdf;
-  font-size: clamp(12.5px, 1.05vw, 14.5px);
-  line-height: 1.5;
-  /* 5.1:1 on the ochre panel. Every paint was chosen against this number. */
-  opacity: 0.85;
-  text-wrap: pretty;
-  transition:
-    color 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Hard inversion rather than a tint: the paint arrives, the type flips to the
-   panel colour, and the row reads as printed on the stroke instead of sitting
-   over it. 0.85 on the note again — paint at that opacity over cream is 5.1:1,
-   the mirror of the number it holds at rest. */
-.menu-row:hover .menu-name,
-.menu-row:hover .menu-price {
-  color: var(--paint);
-}
-
-.menu-row:hover .menu-note {
-  color: var(--paint);
-  opacity: 0.85;
-}
-
-/* The rows are visible until an effect adds `data-armed`, so a headless render
-   or a background tab ships the finished section rather than an empty one. */
-.menu-panel[data-armed] .menu-row {
-  opacity: 0;
-  clip-path: inset(-30% 100% -30% 0);
-  transform: translate3d(-14px, 0, 0);
-}
-
-.menu-panel[data-armed][data-in] .menu-row {
-  opacity: 1;
-  clip-path: inset(-30% -12% -30% 0);
-  transform: none;
-  transition:
-    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    clip-path 760ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 760ms cubic-bezier(0.16, 1, 0.3, 1);
-  /* Four rows at 95ms is 285ms of stagger — the list arrives as one gesture
-     rather than as four separate events. */
-  transition-delay: calc(var(--i, 0) * 95ms);
-}
-
-.menu-dish {
-  position: relative;
-  width: 100%;
-  max-width: min(440px, 100%);
-  margin: 0 auto;
-  aspect-ratio: 1 / 1;
-}
-
-.menu-blob {
-  position: absolute;
-  inset: 0;
-}
-
-/* The float is on its own layer because the plate's own transform is the
-   alpha-bounding-box correction, and a keyframe on `transform` would replace it
-   outright rather than compose with it. */
-.menu-floater {
-  position: absolute;
-  inset: 0;
-  animation: menu-plate-float var(--float, 3.6s) ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-.menu-plate {
-  width: 100%;
-  height: 100%;
-  padding: 7%;
-  object-fit: contain;
-  object-position: center;
-  filter: drop-shadow(0 26px 30px rgb(23 17 14 / 0.45));
-}
-
-@keyframes menu-plate-float {
-  from {
-    transform: translateY(1.4%) rotate(-1.2deg);
-  }
-  to {
-    transform: translateY(-3.2%) rotate(1.2deg);
-  }
-}
-
-/* The sticky panels are positioned elements, so a static block after them would
-   paint underneath. z-index puts the full stop back on top. */
-.menu-close {
-  position: relative;
-  z-index: 1;
-  padding-top: calc(var(--tear-h) + clamp(2.5rem, 7vw, 5rem));
-  padding-bottom: clamp(3rem, 8vw, 6rem);
-  background-color: #f4ebdf;
-  color: #17110e;
-}
-
-.menu-close-inner {
-  position: relative;
-  z-index: 4;
-  max-width: 900px;
-  margin: 0 auto;
-  padding-right: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-right));
-  padding-left: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-left));
-  text-align: center;
-}
-
-.menu-close-title {
-  margin: 0 0 clamp(1.5rem, 4vw, 2.5rem);
-  font-family: Anton, sans-serif;
-  font-size: clamp(40px, 9vw, 96px);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 0.94;
+  font-size: min(29vh, 25vw);
+  line-height: 1.02;
   text-transform: uppercase;
 }
-
-/* A telephone is the only order channel this page can actually honour, so it is
-   the only thing the closing call to action promises. */
-.menu-cta {
-  display: inline-flex;
-  align-items: baseline;
-  gap: clamp(0.6rem, 1.6vw, 1.1rem);
-  padding: clamp(0.85rem, 2vw, 1.25rem) clamp(1.4rem, 3.4vw, 2.4rem);
-  border-radius: 999px;
-  background-color: #17110e;
-  color: #f4ebdf;
-  text-decoration: none;
-  transition:
-    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.menu-cta:hover {
-  background-color: #9c2810;
-  transform: translateY(-2px);
-}
-
-.menu-cta:focus-visible {
-  outline: 3px solid #9c2810;
-  outline-offset: 4px;
-}
-
-.menu-cta-label {
-  font-family: Anton, sans-serif;
-  font-size: clamp(19px, 3vw, 30px);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.menu-cta-number {
-  font-family: 'Permanent Marker', cursive;
-  font-size: clamp(14px, 2vw, 20px);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  opacity: 0.92;
-}
-
-.menu-hours {
-  margin: clamp(1rem, 2.5vw, 1.5rem) 0 0;
-  font-size: clamp(13px, 1.2vw, 15px);
-  line-height: 1.6;
-  opacity: 0.72;
-}
-
-.menu-sides {
-  margin-top: clamp(2.5rem, 7vw, 4.5rem);
-  padding-top: clamp(1.5rem, 4vw, 2.5rem);
-  border-top: 1px solid rgb(23 17 14 / 0.18);
-}
-
-.menu-sides-title {
-  margin: 0 0 clamp(0.85rem, 2vw, 1.25rem);
-  color: #9c2810;
-  font-family: 'Kaushan Script', cursive;
-  font-size: clamp(19px, 2.4vw, 30px);
-  font-weight: 400;
-  line-height: 1;
-}
-
-.menu-sides-list {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: clamp(0.5rem, 1.4vw, 0.9rem) clamp(1rem, 3vw, 2rem);
-  margin: 0;
-  padding: 0;
-  font-size: clamp(14px, 1.4vw, 17px);
-  list-style: none;
-}
-
-.menu-sides-list b {
-  color: #9c2810;
-  font-family: 'Permanent Marker', cursive;
-  font-variant-numeric: tabular-nums;
-  font-weight: 400;
-}
-
-.menu-fineprint {
-  margin: clamp(1.75rem, 4vw, 2.5rem) 0 0;
-  font-size: clamp(11px, 1vw, 12.5px);
-  letter-spacing: 0.02em;
-  opacity: 0.55;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  /* Unstacked. The flood is scroll-driven rather than animated, but four panels
-     sliding over each other is still unrequested movement, and a plain sequence
-     of colour blocks says the same thing without it. Declared after the sticky
-     rule so it wins at equal specificity. */
-  .menu-panel {
-    position: relative;
-  }
-
-  /* Nothing sticks any more, so the dwell spacer would be a viewport of empty
-     ink between the last course and the closing block. */
-  .menu-stack::after {
-    display: none;
-  }
-
-  .menu-ghost-track {
-    animation: none;
-    transform: translateY(26%);
-  }
-
-  .menu-floater {
-    animation: none;
-  }
-
-  .menu-row,
-  .menu-panel[data-armed] .menu-row,
-  .menu-panel[data-armed][data-in] .menu-row {
-    opacity: 1;
-    clip-path: inset(-30% -12% -30% 0);
-    transform: none;
-    transition: none;
-  }
-
-  /* The hover inversion still lands; it just lands instantly. */
-  .menu-cta,
-  .menu-fill,
-  .menu-name,
-  .menu-note,
-  .menu-price,
-  .menu-rail-dot,
-  .menu-rail-item {
-    transition: none;
-  }
-
-  .menu-cta:hover {
-    transform: none;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Come see the place — seven frames on an ink wall
-   ------------------------------------------------------------------------ */
-
-/* Ink, and deliberately the same ink Fresh's ticker ends on. The two surfaces
-   meet with no seam, so the marquee reads as this section opening up rather
-   than as a band between two blocks — which is why the wall needs no torn edge
-   of its own at the top. The Menu's first course supplies the next one. */
-.gal-section {
-  position: relative;
-  background-color: #17110e;
-  padding-top: clamp(3.5rem, 9vw, 7rem);
-  padding-bottom: clamp(3rem, 8vw, 6rem);
-  /* `clip`, not `hidden`: the ghost word drifts past both edges and has to be
-     contained, but `hidden` would make this a scroll container, and the Menu's
-     sticky stack is close enough downstream that keeping every section in the
-     page a non-scroller is the cheaper habit. */
-  overflow: clip;
-}
-
-/* Three layers under the content, in paint order: the ghost word on the floor,
-   the section's grain over it, everything else above both. */
-.gal-ghost {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 0;
-  overflow: hidden;
-  line-height: 0.74;
-  pointer-events: none;
-}
-
-.gal-ghost-track {
-  display: flex;
-  width: max-content;
-  animation: gal-ghost-drift 64s linear infinite;
-  will-change: transform;
-}
-
-/* Fainter than the Menu's 6%: that word sits on saturated paint, this one on
-   near-black, where the same opacity reads as a much louder object. */
-.gal-ghost-word {
-  flex-shrink: 0;
-  color: #f4ebdf;
-  font-family: Anton, sans-serif;
-  font-size: clamp(112px, 21vw, 300px);
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  white-space: pre;
-  text-transform: uppercase;
-  opacity: 0.045;
-}
-
-/* The offset lives in the keyframes rather than on the element, because the
-   animation drives `transform` and would otherwise replace it. -50% of a track
-   built from two identical halves lands the second copy exactly where the
-   first began. */
-@keyframes gal-ghost-drift {
-  from {
-    transform: translate3d(0, 26%, 0);
-  }
-  to {
-    transform: translate3d(-50%, 26%, 0);
-  }
-}
-
-.gal-field-grain {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background-repeat: repeat;
-  background-size: 200px 200px;
-  opacity: 0.3;
-  pointer-events: none;
-}
-
-.gal-head,
-.gal-wall,
-.gal-foot {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  max-width: 1400px;
-  margin-right: auto;
-  margin-left: auto;
-  padding-right: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-right));
-  padding-left: max(clamp(1rem, 5vw, 4rem), env(safe-area-inset-left));
-}
-
-.gal-head {
-  margin-bottom: clamp(2rem, 5vw, 3.5rem);
-}
-
-/* Two columns only once there is room for the support copy to be a column
-   rather than a narrow gutter of orphaned words. Below that they stack, and the
-   paragraph reads as a standfirst under the headline — which is the right
-   relationship on a phone anyway. `end` rather than `stretch`, so the
-   paragraph's last line lands on the script line's baseline instead of floating
-   at the top of a tall row. */
-@media (min-width: 900px) {
-  .gal-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-    align-items: end;
-    column-gap: clamp(2rem, 6vw, 6rem);
-  }
-}
-
-.gal-aside {
-  margin-top: clamp(1.5rem, 4vw, 2.25rem);
-  padding-top: clamp(0.9rem, 2.2vw, 1.35rem);
-  /* The same hairline the closing row under the wall uses, so the two
-     horizontals read as one system rather than as two unrelated rules. */
-  border-top: 1px solid rgb(244 235 223 / 0.16);
-}
-
-@media (min-width: 900px) {
-  .gal-aside {
-    margin-top: 0;
-    /* Clear of the script line's descenders — Kaushan drops a long way below
-       its baseline, and a rule sitting at the same height would collide with
-       the tail of the y in "tuesday". */
-    margin-bottom: clamp(0.4rem, 1vw, 0.8rem);
-  }
-}
-
-.gal-aside-copy {
-  /* Wide enough that the copy reaches most of the way to the rule above it —
-     at 42ch it stopped 140px short and reopened a smaller version of the gap
-     this column exists to close — and still inside the readable measure. */
-  max-width: 54ch;
-  margin: 0;
-  color: #f4ebdf;
-  font-size: clamp(14px, 1.2vw, 17px);
-  line-height: 1.65;
-  /* 11:1 on ink. Body copy, so the small-text threshold applies. */
-  opacity: 0.74;
-  text-wrap: pretty;
-}
-
-/* `auto-fit` rather than a fixed two columns: it is two across the support
-   column on a desktop and drops to one on a narrow phone without a breakpoint
-   to maintain, and 140px is the width of the longest entry set at this size. */
-.gal-index {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: clamp(0.35rem, 0.9vw, 0.55rem) clamp(1rem, 2.5vw, 2rem);
-  margin: clamp(1rem, 2.5vw, 1.5rem) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.gal-index-item {
-  display: flex;
-  align-items: baseline;
-  gap: 0.55rem;
-}
-
-/* The ochre again, not the red the kicker dots use. Those are decoration and
-   only owe 3:1; this is 12px text, which owes 4.5:1 — and #D6371C manages 4.1
-   on ink. */
-.gal-index-n {
-  color: #e8a93a;
-  font-family: 'Permanent Marker', cursive;
-  font-size: clamp(11px, 1vw, 13px);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.gal-index-name {
-  color: #f4ebdf;
-  font-size: clamp(10.5px, 1vw, 12.5px);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  line-height: 1.2;
-  text-transform: uppercase;
-  /* 11.4:1 on ink. */
-  opacity: 0.74;
-}
-
-.gal-kicker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: clamp(0.5rem, 1.4vw, 0.85rem);
-  margin: 0 0 clamp(0.9rem, 2.2vw, 1.4rem);
-  color: #f4ebdf;
-  font-size: clamp(10px, 1.15vw, 12px);
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  /* 11.6:1 on ink even at this opacity — the small-text threshold is the floor
-     for the whole section, not a number checked once on the headline. */
-  opacity: 0.62;
-}
-
-.gal-kicker-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background-color: #d6371c;
-}
-
-.gal-title {
-  margin: 0;
-  color: #f4ebdf;
-  font-family: Anton, sans-serif;
-  font-size: clamp(40px, 8.5vw, 128px);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 0.88;
-  text-transform: uppercase;
-}
-
-.gal-title-line {
-  display: block;
-}
-
-/* `paint-order: stroke fill` for the reason the hero wordmark and Fresh's third
-   word both carry it — without it the stroke paints over the glyphs and erodes
-   them from the outside in, closing the counters in P and A at this weight.
-   The fill is transparent, so the whole letterform *is* the stroke. */
-.gal-outline {
-  color: transparent;
-  -webkit-text-stroke: 0.026em #f4ebdf;
-  paint-order: stroke fill;
-}
-
-/* Kaushan is drawn to join, so it is never tracked and never set in caps. The
-   ochre rather than the reds: 9.7:1 on ink against the red family's 4.1:1,
-   which a script face at this weight cannot afford. */
-.gal-script {
-  margin: clamp(0.6rem, 1.6vw, 1rem) 0 0;
-  color: #e8a93a;
-  font-family: 'Kaushan Script', cursive;
-  font-size: clamp(18px, 2.3vw, 32px);
-  font-weight: 400;
-  line-height: 1;
-}
-
-/*
-   The wall. Written as an ASCII map at each width rather than as fourteen
-   span rules, so the composition can be read — and re-hung — in the stylesheet.
-
-   Seven is an odd number and the layout leans on it: one frame four columns
-   wide carries the room, a banner four wide closes the wall, and the five
-   between them cascade down the right-hand side. Nothing lines up in a row of
-   equals, which is the whole point of using a mosaic instead of a carousel.
-
-   `aspect-ratio` on the grid rather than a fixed `grid-auto-rows`, because the
-   row height has to track the column width or every square cell stops being
-   square. Six columns and five rows separated by equal gutters are square at
-   very close to 6/5 — at a 1400px container that is 220px cells inside 20px
-   gutters, off by under two pixels.
-
-   Which is why the gutters live on `.gal-wall` and not here. Everything on this
-   page is `box-sizing: border-box`, so padding on the grid itself would be
-   inside the ratio: the same 4/5 measured across a box 80px wider than its
-   own columns, which came out 12% off square.
-*/
-.gal-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'a'
-    'b'
-    'c'
-    'd'
-    'e'
-    'f'
-    'g';
-  gap: clamp(0.9rem, 3vw, 1.25rem);
-}
-
-@media (min-width: 640px) {
-  .gal-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: repeat(5, minmax(0, 1fr));
-    grid-template-areas:
-      'a a b b'
-      'a a c c'
-      'd d c c'
-      'e e f f'
-      'g g g g';
-    aspect-ratio: 4 / 5;
-  }
-}
-
-@media (min-width: 1024px) {
-  .gal-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-template-areas:
-      'a a a a b b'
-      'a a a a c c'
-      'd d e e c c'
-      'd d e e f f'
-      'g g g g f f';
-    aspect-ratio: 6 / 5;
-    gap: clamp(1rem, 1.5vw, 1.4rem);
-  }
-}
-
-.gal-tile {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  /* Only the single-column layout sizes itself; above 640px the grid's own rows
-     decide, and a ratio here would fight them. */
-  aspect-ratio: var(--ratio);
-}
-
-@media (min-width: 640px) {
-  .gal-tile {
-    aspect-ratio: auto;
-  }
-}
-
-/* Lifted so the hovered frame's straightened corners and its plate number pass
-   over its neighbours rather than under them. */
-.gal-tile:hover {
-  z-index: 5;
-}
-
-/* Half off the corner and printed on the ink, not on the photograph: a plate
-   number pencilled beside a contact sheet. The tile is `overflow: visible` and
-   the frame inside it is not, which is what lets the number hang out while the
-   image stays squared off. */
-.gal-n {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 6;
-  transform: translate(-4%, -36%);
-  color: #f4ebdf;
-  font-family: Anton, sans-serif;
-  font-size: clamp(26px, 3.2vw, 58px);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  opacity: 0.9;
-  pointer-events: none;
-  text-shadow: 0 2px 10px rgb(23 17 14 / 0.9);
-}
-
-.gal-shot {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 2px;
-  background-color: #241a15;
-  transform: rotate(var(--tilt, 0deg));
-  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* The frame straightens and lifts out of the wall — the same gesture Fresh's
-   plates make when their brush counter-rotates under them. Ease-out-expo: most
-   of the travel lands in the first third, which reads as quick without the
-   frame springing past its mark. */
-.gal-tile:hover .gal-shot {
-  transform: rotate(0deg) translateY(-7px) scale(1.014);
-}
-
-.gal-img,
-.gal-holder {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-}
-
-.gal-wash {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background-color: var(--tone);
-  /* Greyscale underneath plus a hue laid over it through `color` is a duotone.
-     A plain tinted overlay is not the same thing — it would darken the frame
-     rather than replace what is left of its colour. */
-  mix-blend-mode: color;
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* A placeholder is already painted in the shot's own colours; washing it would
-   flatten the one thing it exists to show. */
-.gal-shot:has(.gal-holder) .gal-wash {
-  display: none;
-}
-
-.gal-grain {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  background-repeat: repeat;
-  background-size: 200px 200px;
-  opacity: 0.24;
-  pointer-events: none;
-}
-
-/* The duotone and the caption are both gated on a real pointer. A touchscreen
-   has no hover to lift them with, and would otherwise be left with seven
-   permanently washed-out photographs and no captions at all. */
-@media (hover: hover) and (pointer: fine) {
-  /*
-     The two numbers that set how hard the wall is graded, and the pair most
-     worth retuning if the photographs are ever replaced.
-
-     They started at 0.82 / 0.62, which was sized for the problem a gallery
-     usually has: photographs shot in different rooms under different white
-     balances, needing to be forced into one set. This set does not have that
-     problem — every frame is already candle- and fire-lit, and at that strength
-     the grade was working against them, muting the one thing four of the seven
-     are actually about. Backed off to where the wash still knits the wall
-     together and calms the cool window in frame 05, while the flames, the
-     candles and the amber in the pour all survive it.
-  */
-  .gal-img {
-    filter: grayscale(0.6) contrast(1.06) brightness(0.94);
-    transition: filter 620ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .gal-wash {
-    opacity: 0.45;
-    transition: opacity 620ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .gal-tile:hover .gal-img {
-    filter: none;
-  }
-
-  .gal-tile:hover .gal-wash {
-    opacity: 0;
-  }
-
-  .gal-cap {
-    opacity: 0;
-    transform: translateY(14px);
-    transition:
-      opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 480ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .gal-tile:hover .gal-cap {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Tape, on the tile rather than inside the frame, so it hangs off the edge onto
-   the ink and the frame reads as stuck to the wall instead of printed with a
-   pale rectangle in the corner. */
-.gal-tape {
-  position: absolute;
-  z-index: 4;
-  width: clamp(64px, 11%, 132px);
-  height: clamp(17px, 2.2vw, 26px);
-  background-color: rgb(244 235 223 / 0.72);
-  box-shadow: 0 2px 8px rgb(23 17 14 / 0.5);
-  pointer-events: none;
-}
-
-.gal-tape-left {
-  top: 0;
-  left: clamp(1.5rem, 7%, 5rem);
-  transform: translateY(-52%) rotate(-3.5deg);
-}
-
-.gal-tape-right {
-  top: 0;
-  right: clamp(1.5rem, 7%, 5rem);
-  transform: translateY(-52%) rotate(2.5deg);
-}
-
-/* Ink at the bottom of the hero frame, torn line above it — the same
-   orientation the Menu's tear uses between two courses, so the largest
-   photograph dissolves into the section ground instead of ending on a rule. */
-.gal-tear {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 4;
-  height: clamp(26px, 3.2vw, 58px);
-  pointer-events: none;
-}
-
-.gal-cap {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 5;
-  padding: clamp(0.8rem, 2vw, 1.4rem);
-  background-image: linear-gradient(
-    to top,
-    rgb(23 17 14 / 0.9) 0%,
-    rgb(23 17 14 / 0.6) 46%,
-    rgb(23 17 14 / 0) 100%
-  );
-}
-
-.gal-cap-name {
-  display: block;
-  color: #f4ebdf;
-  font-family: Anton, sans-serif;
-  font-size: clamp(17px, 1.9vw, 30px);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.gal-cap-note {
-  display: block;
-  margin-top: 0.28rem;
-  color: #e8a93a;
-  font-family: 'Kaushan Script', cursive;
-  font-size: clamp(13px, 1.25vw, 19px);
-  font-weight: 400;
-  line-height: 1.1;
-}
-
-/* --- The frames that have no photograph yet ---------------------------- */
-
-.gal-holder {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 8%;
-  text-align: center;
-}
-
-/* A trim line, so an empty frame reads as a frame waiting for its print rather
-   than as a block of colour someone forgot to fill. */
-.gal-holder::after {
+.slice-words span { display: block; will-change: transform; }
+.slice-words span:nth-child(2) { color: #d6371c; }
+.slice-facts { visibility: hidden; position: absolute; inset: auto 0 clamp(1.6rem, 7vh, 4.5rem); display: flex; justify-content: space-between; padding: 0 var(--gut); }
+.slice-facts p { max-width: 22ch; line-height: 1.35; font-size: clamp(1rem, 1.25vw, 1.2rem); }
+.slice-facts p:last-child { text-align: right; }
+.slice-facts b { display: block; font-family: var(--anton); font-weight: 400; text-transform: uppercase; font-size: clamp(2rem, 4vw, 4.2rem); line-height: 1.05; white-space: nowrap; }
+.slice-facts p { width: max-content; }
+.slice-facts b { margin-right: -10rem; }
+.slice-facts p:last-child b { margin: 0 0 0 -10rem; }
+
+/* ---------- the double ---------- */
+.double { height: 420vh; background: var(--red); }
+.double-open { visibility: hidden; position: absolute; left: var(--gut); top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+.double-open h2 { font-family: var(--anton); font-weight: 400; text-transform: uppercase; font-size: clamp(2.8rem, min(6.6vw, 14vh), 7rem); line-height: 1.02; }
+.double-open p { margin-top: 1.1rem; max-width: 30ch; line-height: 1.5; font-size: clamp(1rem, 1.25vw, 1.2rem); }
+.double-labels { position: absolute; inset: 0; font-weight: 600; font-size: clamp(0.85rem, 1.2vw, 1.12rem); }
+.double-labels li { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 0; opacity: 0; white-space: nowrap; }
+.double-labels i { flex: none; width: var(--line, 40px); height: 2px; margin-right: 0.7rem; background: linear-gradient(90deg, transparent, currentColor 18%); }
+.double-flat { position: absolute; right: 2%; top: 50%; width: 56%; translate: 0 -50%; }
+
+/* ---------- the room ---------- */
+.room { height: 560vh; background: var(--ink); }
+/* The fire at the far end lights the walk more the closer you get. */
+.room .pin::before {
   content: '';
   position: absolute;
-  inset: clamp(8px, 1.2vw, 16px);
-  border: 1px dashed rgb(244 235 223 / 0.34);
-  pointer-events: none;
-}
-
-.gal-holder-grain {
-  position: absolute;
   inset: 0;
-  background-repeat: repeat;
-  background-size: 200px 200px;
-  opacity: 0.34;
-  pointer-events: none;
+  background: radial-gradient(ellipse 75% 85% at 50% 56%, #a8401a, #4a1c10 42%, transparent 74%);
+  opacity: calc(0.18 + 0.62 * var(--glow, 0));
 }
-
-.gal-holder-n {
+.walk { position: absolute; inset: 0; transform-style: preserve-3d; }
+.room-title { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 200; width: 100%; }
+.room-title h2 { font-family: var(--anton); font-weight: 400; text-transform: uppercase; font-size: min(17vw, 30vh); line-height: 1; }
+.room-title h2 span { color: transparent; -webkit-text-stroke: 2px var(--cream); }
+.room-title p { margin-top: 0.8rem; font-family: var(--script); font-size: clamp(1.2rem, 2.2vw, 2rem); color: #f2b84b; }
+.shot {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: #f4ebdf;
-  font-family: Anton, sans-serif;
-  font-size: clamp(56px, 10vw, 150px);
-  font-weight: 400;
-  line-height: 1;
-  opacity: 0.15;
+  left: 50%;
+  top: 50%;
+  width: min(calc(68vh * var(--ratio)), 50vw);
+  visibility: hidden;
+  will-change: transform, opacity;
 }
+.shot img { display: block; width: 100%; aspect-ratio: var(--ratio); object-fit: cover; }
+.shot figcaption { position: absolute; left: 0; top: calc(100% + 0.7rem); display: flex; align-items: baseline; gap: 0.8rem; white-space: nowrap; }
+.shot b { font-family: var(--anton); font-weight: 400; text-transform: uppercase; font-size: clamp(1.4rem, 2.2vw, 2.2rem); line-height: 1; }
+.shot span { font-family: var(--script); font-size: clamp(1rem, 1.4vw, 1.35rem); color: #f2b84b; }
 
-.gal-holder-brief {
+/* ---------- menu ---------- */
+.menu {
   position: relative;
-  z-index: 1;
-  max-width: 22ch;
-  color: #f4ebdf;
-  font-size: clamp(10px, 1.1vw, 13px);
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  line-height: 1.5;
-  text-transform: uppercase;
-  opacity: 0.92;
+  background: var(--paint);
+  transition: background-color 0.7s cubic-bezier(0.4, 0, 0.2, 1);
 }
+.menu .tear path { transition: fill 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+.menu-tabs { position: sticky; top: 0; z-index: 4; padding: 76px var(--gut) 0; background: var(--paint); transition: background-color 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+.menu-tabs ul { display: flex; gap: clamp(0.3rem, 1.4vw, 1.4rem); border-bottom: 2px solid color-mix(in srgb, var(--cream) 24%, transparent); }
+.menu-tabs a { display: block; padding: 0.9rem 0.5rem; margin-bottom: -2px; font-weight: 600; opacity: 0.75; border-bottom: 4px solid transparent; transition: opacity 0.3s, border-color 0.3s; }
+.menu-tabs a[aria-current] { opacity: 1; border-color: var(--accent); }
+.menu-tabs a:hover { opacity: 1; }
+.tab-short { display: none; }
+.menu-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(1rem, 5vw, 6rem); padding: 0 var(--gut); }
+.menu-stage { position: sticky; top: 132px; height: calc(100svh - 132px); }
+.menu-stage img { width: 100%; height: 100%; object-fit: contain; }
+.course { min-height: calc(100svh - 132px); padding: clamp(2.4rem, 7vh, 4.5rem) 0; scroll-margin-top: 128px; display: flex; flex-direction: column; justify-content: center; }
+.course header img { display: none; }
+.course h3 { font-family: var(--anton); font-weight: 400; text-transform: uppercase; font-size: clamp(2.6rem, 5.4vw, 5.6rem); line-height: 1.02; }
+.course header p { font-family: var(--script); color: var(--accent); font-size: clamp(1.4rem, 2vw, 2rem); line-height: 1.2; transition: color 0.7s; }
+.course > ul { margin-top: clamp(1rem, 3vh, 2rem); }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: clamp(0.8rem, 1.6vw, 1.6rem); padding: clamp(0.85rem, 2vh, 1.25rem) 0; border-bottom: 1px solid color-mix(in srgb, var(--cream) 22%, transparent); }
+.row:last-child { border: 0; }
+.row h4 { font-family: var(--anton); font-weight: 400; text-transform: uppercase; font-size: clamp(1.25rem, 1.9vw, 1.85rem); line-height: 1.12; transition: color 0.3s, transform 0.5s var(--out); }
+.row p { margin-top: 0.25rem; line-height: 1.45; font-size: 0.98rem; color: color-mix(in srgb, var(--cream) 88%, var(--paint)); }
+.row .price { min-width: 3.2ch; text-align: right; }
+.row .add { width: 116px; }
+@media (hover: hover) {
+  .row:hover h4 { color: var(--accent); transform: translateX(8px); }
+}
+.sides { position: relative; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem clamp(1.5rem, 6vw, 6rem); padding: clamp(2rem, 6vh, 4rem) var(--gut) clamp(7rem, 22vh, 13rem); }
+.sides h3 { font-family: var(--anton); font-weight: 400; text-transform: uppercase; font-size: clamp(1.9rem, 3.4vw, 3.4rem); line-height: 1.05; }
+.sides ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0.4rem 3rem; }
+.sides li { display: grid; grid-template-columns: 1fr auto 116px; align-items: center; gap: 1rem; padding: 0.55rem 0; }
+.sides h4 { font-weight: 600; font-size: 1.05rem; }
+.sides .price { font-size: 1.5rem; }
 
-/* The filename the frame is waiting for, in the face this brand uses for
-   anything written by hand. Drop that file into `public/` and the placeholder
-   is gone — there is nothing else to change. */
-.gal-holder-file {
+/* ---------- close ---------- */
+.close { position: relative; height: 100vh; height: 100svh; min-height: 560px; background: var(--tomato); text-align: center; }
+.close-front { position: absolute; z-index: 3; inset: 0 0 auto; padding: clamp(5.4rem, 13vh, 9rem) var(--gut) 0; }
+.close h2 { font-family: var(--script); font-weight: 400; font-size: clamp(3.4rem, min(12.5vw, 25vh), 13rem); line-height: 1.05; padding-bottom: 0.14em; color: #fff; }
+.close p { margin-top: 0.4rem; font-size: clamp(1.02rem, 1.3vw, 1.25rem); }
+.close-call { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0.2rem 0.8rem; margin-top: 1.5rem; padding: 0.95rem 1.9rem; border-radius: 99px; background: var(--cream); color: var(--ink); font-weight: 600; transition: background-color 0.3s, color 0.3s; }
+.close-call b { font-family: var(--anton); font-weight: 400; font-size: 1.35rem; letter-spacing: 0.01em; }
+.close-call:hover { background: var(--ink); color: var(--cream); }
+.close footer { position: absolute; z-index: 3; inset: auto 0 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem var(--gut) max(0.5rem, env(safe-area-inset-bottom)); background: var(--ink); font-size: 0.92rem; font-weight: 500; }
+.close footer a { padding: 0.6rem 0; text-decoration: underline; text-underline-offset: 4px; }
+
+.close { overflow: clip; overflow-clip-margin: 80px; }
+.slice-flat { position: absolute; z-index: 1; right: 0; top: 50%; width: min(52vw, 90vh); translate: 0 -50%; }
+@media (max-width: 899px) { .slice-flat { top: 27%; right: 50%; translate: 50% -50%; width: 88vw; max-width: none; } }
+.close-flat { position: absolute; left: 50%; bottom: -50vh; width: min(150vw, 125vh); max-width: none; transform: translateX(-50%); }
+
+/* ---------- the ticket ---------- */
+.ticket-wrap { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0 clamp(0.8rem, 3vw, 3rem) 2rem; background: transparent; overflow-y: auto; overscroll-behavior: contain; }
+.ticket-wrap::backdrop { background: rgb(18 10 6 / 0.62); animation: fade 0.3s; }
+@keyframes fade { from { opacity: 0; } }
+.ticket {
   position: relative;
-  z-index: 1;
-  margin-top: 0.55rem;
-  color: #f4ebdf;
-  font-family: 'Permanent Marker', cursive;
-  font-size: clamp(10px, 1vw, 13px);
-  line-height: 1;
-  opacity: 0.62;
+  width: min(100%, 400px);
+  margin-left: auto;
+  padding: 2.6rem 1.6rem 3rem;
+  background: #fffdf8;
+  color: var(--ink);
+  font-family: var(--mono);
+  --z: 9px;
+  -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--z)) no-repeat, conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 0 100% / calc(var(--z) * 2) var(--z) repeat-x;
+  -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--z)) no-repeat, conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) 0 100% / calc(var(--z) * 2) var(--z) repeat-x;
+  mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - var(--z)) no-repeat, conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) 0 100% / calc(var(--z) * 2) var(--z) repeat-x;
+  /* Fed out line by line, like the printer on the pass. */
+  animation: print 0.85s steps(17) both;
+}
+@keyframes print { from { transform: translateY(-100%); } }
+.ticket h2 { font-family: var(--script); font-weight: 400; font-size: 2.5rem; line-height: 1.1; }
+.ticket-x { position: absolute; right: 0.9rem; top: 0.9rem; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.ticket-x:hover { background: rgb(23 17 14 / 0.08); }
+.ticket-lines { margin-top: 1.2rem; border-top: 2px dashed currentColor; }
+.ticket-lines li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem 1rem; padding: 0.95rem 0; border-bottom: 1px dashed rgb(23 17 14 / 0.35); }
+.ticket-name { font-weight: 500; }
+.ticket-price { text-align: right; }
+.ticket-lines .add { justify-self: start; width: 132px; font-family: 'Inter', sans-serif; }
+@media (hover: hover) { .ticket button.add:hover { background: var(--ink); border-color: var(--ink); color: var(--cream); } }
+.ticket-total { display: flex; justify-content: space-between; align-items: baseline; padding: 1.1rem 0; font-size: 1.05rem; }
+.ticket-total b { font-family: var(--anton); font-weight: 400; font-size: 2.6rem; line-height: 1; }
+.ticket-main { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0.1rem 0.7rem; width: 100%; padding: 1rem; border-radius: 99px; background: var(--red); color: var(--cream); font-family: 'Inter', sans-serif; font-weight: 600; transition: background-color 0.3s; }
+.ticket-main:hover { background: var(--ink); }
+.ticket-help { margin-top: 0.9rem; font-size: 0.86rem; line-height: 1.5; }
+.ticket-more { display: flex; justify-content: space-between; margin-top: 0.6rem; }
+.ticket-more button { padding: 0.8rem 0; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 4px; }
+.ticket-empty { margin-top: 1rem; }
+.ticket-empty p { margin-bottom: 1.6rem; line-height: 1.55; }
+
+/* Small laptops: the picker folds in two so it stays clear of the plate. */
+@media (min-width: 900px) and (max-width: 1180px) {
+  .hero-pick { flex-wrap: wrap; justify-content: flex-end; width: 270px; }
+  .hero-pick ul { order: -1; width: 100%; justify-content: flex-end; }
+  .hero-side { gap: 1rem; }
 }
 
-/* --- Arrival ----------------------------------------------------------- */
+/* ---------- narrow ---------- */
+@media (max-width: 899px) {
+  .nav { height: 64px; gap: 1rem; }
+  .nav-brand { font-size: 1.45rem; }
+  .nav-links a:not(:last-child) { display: none; }
 
-/*
-   A wipe rather than a fade, borrowed from the Menu's rows: each frame is
-   uncovered from one side, alternating, so the wall builds itself out of both
-   edges instead of sweeping across like a progress bar.
+  .hero-word { inset: clamp(4.6rem, 13vh, 8rem) 0 auto; font-size: min(25vw, 34vh); }
+  .hero-front { flex-direction: column; align-items: stretch; gap: 1.1rem; }
+  .hero-info { width: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .hero-buy { margin-top: 0.9rem; justify-content: space-between; }
+  .hero-side { justify-items: stretch; }
+  .hero-pick { justify-content: space-between; }
+  .hero-pick .round { width: 46px; height: 46px; }
+  .hero-menu { display: none; }
 
-   The resting clip is inset well *outside* the tile rather than `none`, because
-   `clip-path` cannot animate to or from `none` — and it has to clear the plate
-   number and the tape, both of which hang past the tile's own box.
+  .slice { height: 330vh; }
+  .slice-words { font-size: min(34vw, 25vh); }
+  .double { height: 380vh; }
+  .room { height: 520vh; }
+  .offer { top: auto; bottom: max(2rem, env(safe-area-inset-bottom)); translate: none; right: var(--gut); max-width: none; }
+  .offer h3 { font-size: clamp(2.6rem, 13vw, 5rem); }
+  .offer p { margin-top: 0.7rem; }
+  .offer-buy { justify-content: space-between; margin-top: 1.1rem; }
+  .double-open { top: 88px; bottom: auto; }
+  .double-open h2 { font-size: clamp(2.4rem, 11.5vw, 5rem); }
+  .double-open p { margin-top: 0.6rem; }
+  .double-flat { width: 100%; right: 0; top: 40%; }
+  /* Upright crops: a landscape photo on an upright phone is mostly empty wall. */
+  .shot { --ratio: 0.8 !important; width: min(48vh, 76vw); }
+  .room-title p { font-size: 1.15rem; }
 
-   Frames are visible until the observer adds `is-armed`, so a headless render
-   or a background tab ships the finished wall rather than an empty one.
-*/
-.gal-grid.is-armed .gal-tile {
-  opacity: 0;
-  clip-path: var(--from);
-  transform: translate3d(0, 22px, 0);
+  .menu-tabs { padding-top: 64px; }
+  .menu-tabs ul { justify-content: space-between; }
+  .menu-tabs a { padding: 0.8rem 0.3rem; }
+  .tab-long { display: none; }
+  .tab-short { display: inline; }
+  .menu-body { display: block; }
+  .menu-stage { display: none; }
+  .course { min-height: 0; padding: 2.2rem 0; scroll-margin-top: 112px; }
+  .course header { display: flex; align-items: center; justify-content: space-between; }
+  .course header img { display: block; width: min(42%, 230px); margin: -1.6rem -1.2rem -1.6rem 0; object-fit: contain; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 1rem; }
+  .row-text { grid-column: 1 / -1; }
+  .row .price { text-align: left; }
+  .sides { display: block; padding-bottom: 7rem; }
+  .sides ul { display: block; margin-top: 0.8rem; }
+  .close footer { font-size: 0.82rem; }
 }
 
-.gal-grid.is-armed.is-in .gal-tile {
-  opacity: 1;
-  clip-path: inset(-45% -45% -45% -45%);
-  transform: none;
-  transition:
-    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
-    clip-path 820ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 820ms cubic-bezier(0.16, 1, 0.3, 1);
-  /* Seven frames at 85ms is under 600ms of stagger — the wall arrives as one
-     gesture rather than as seven separate events. */
-  transition-delay: calc(var(--i, 0) * 85ms);
+/* Phones held sideways: wide enough for the desktop arrangement, too short for a
+   stack, so words go left, food goes middle or right, and nothing sits on a plate. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hero-word { inset: 3rem 0 auto; }
+  .hero-front { flex-direction: row; align-items: flex-end; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .hero-note, .hero-pick ul, .hero-menu { display: none; }
+  .hero-info { display: block; width: auto; }
+  .hero-buy { margin-top: 0.6rem; justify-content: flex-start; }
+  .add-wide { height: 48px; }
+  .offer { top: 54%; bottom: auto; right: auto; translate: 0 -50%; max-width: 46vw; }
+  .offer h3 { font-size: clamp(2.4rem, min(7vw, 14vh), 4rem); }
+  .offer-buy { justify-content: flex-start; }
+  .double-open { top: 0; bottom: 0; }
+  .double-open h2 { font-size: clamp(2.2rem, min(6vw, 14vh), 4rem); }
+  .close { min-height: 420px; }
+  .close-front { padding-top: 4rem; }
 }
 
+/* ---------- calm version ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .gal-ghost-track {
-    animation: none;
-    transform: translateY(26%);
-  }
-
-  .gal-grid.is-armed .gal-tile,
-  .gal-grid.is-armed.is-in .gal-tile {
-    opacity: 1;
-    clip-path: inset(-45% -45% -45% -45%);
-    transform: none;
-    transition: none;
-  }
-
-  /* The tilts stay — they are how the wall is hung, not movement. What goes is
-     the straightening, the lift, and every crossfade. */
-  .gal-shot,
-  .gal-tile:hover .gal-shot {
-    transform: rotate(var(--tilt, 0deg));
-    transition: none;
-  }
-
-  .gal-cap,
-  .gal-img,
-  .gal-wash {
-    transition: none;
-  }
-}
-
-.gal-foot {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: clamp(1.5rem, 4vw, 2.5rem);
-  padding-top: clamp(1rem, 2.5vw, 1.5rem);
-  border-top: 1px solid rgb(244 235 223 / 0.16);
-  color: #f4ebdf;
-  font-size: clamp(10px, 1.1vw, 12.5px);
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  opacity: 0.55;
-}
-
-.gal-foot-count {
-  font-family: 'Permanent Marker', cursive;
-  font-size: clamp(13px, 1.5vw, 18px);
-  font-variant-numeric: tabular-nums;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
+  .room { height: auto; }
+  /* The room scrolls as a plain page here, so the links need something behind them. */
+  .nav:has(a[href='#room'][aria-current]) { background: var(--ink); }
+  .room .pin { position: relative; height: auto; overflow: visible; perspective: none !important; padding: 7rem var(--gut); }
+  .walk { position: static; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 5rem 2rem; align-items: end; }
+  .room-title { position: static; transform: none; grid-column: 1 / -1; }
+  .shot { position: relative; left: auto; top: auto; width: 100%; visibility: visible; }
 }
