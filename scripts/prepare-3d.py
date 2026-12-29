@@ -1,12 +1,10 @@
-"""Turns the flat dish cut-outs in public/ into textures the 3D stage can use.
+"""Turns the flat taco cut-out in public/ into a texture the 3D stage can use: a
+trimmed cut-out plus a soft "inflated" height map.
 
-  pizza  -> the tilted ellipse is squashed back into a circle seen from directly
-            above, plus the true radius of its crust at 128 angles
-  steak, taco -> a trimmed cut-out plus a soft "inflated" height map
+The pizza and steak are baked by scripts/food/pizza.py and scripts/food/steak.py.
 
 Run from the project root:  python scripts/prepare-3d.py   (needs pillow, numpy)
 """
-import json
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -27,33 +25,6 @@ def bleed(rgb, mask, rounds=48):
         rgb[new] = acc[new] / n[new][:, None]
         known |= new
     return rgb
-
-
-def pizza():
-    im = Image.open('public/pizza.webp').convert('RGBA')
-    x0, y0, x1, y1 = im.getchannel('A').point(lambda v: 255 if v > 128 else 0).getbbox()
-    size = 1280
-    # A touch of air round the crust, so the bleed has somewhere to go.
-    side = int(size / 1.06)
-    crop = im.crop((x0, y0, x1, y1)).resize((side, side), Image.LANCZOS)
-    sq = Image.new('RGBA', (size, size))
-    sq.paste(crop, ((size - side) // 2,) * 2)
-    a = np.asarray(sq)
-    mask = a[..., 3] > 200
-    c = size / 2
-    radii = []
-    for k in range(128):
-        t = k / 128 * 2 * np.pi
-        r = np.arange(int(c * .7), int(c) - 1)
-        xs, ys = (c + r * np.cos(t)).astype(int), (c - r * np.sin(t)).astype(int)
-        inside = np.nonzero(mask[ys, xs])[0]
-        radii.append(float(r[inside[-1]] / c))
-    radii = np.array(radii)
-    radii = sum(np.roll(radii, s) * w for s, w in ((-1, .25), (0, .5), (1, .25)))
-    rgb = bleed(a[..., :3], mask)
-    Image.fromarray(rgb.clip(0, 255).astype(np.uint8)).save(OUT + 'pizza-top.webp', quality=88, method=6)
-    json.dump([round(float(v) * .985, 4) for v in radii], open('src/stage/pizza-radii.json', 'w'))
-    print('pizza', size, radii.min().round(3), radii.max().round(3))
 
 
 def relief(name):
@@ -81,6 +52,4 @@ def relief(name):
     print(name, im.size, (w, h))
 
 
-pizza()
-relief('steak')
 relief('taco')

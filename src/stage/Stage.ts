@@ -4,8 +4,10 @@ import {
   reducedMotion, seg, smooth, view, world,
 } from '../lib/motion';
 import { HERO, type DishId } from '../data';
-import { Pizza, SLICES } from './pizza';
+import { Pizza, SLICES, loadPizza } from './pizza';
+import { loadTexture } from './assets';
 import { Burger } from './burger';
+import { Steak, loadSteak } from './steak';
 import { makeRelief } from './relief';
 
 /** World units: the screen is always 10 tall at z = 0. */
@@ -20,12 +22,6 @@ const TILT = 0.68;
 /** The wedge that points straight down once the pizza has settled. */
 const YOURS = SLICES * 0.75;
 
-const loadTexture = async (url: string) => {
-  const t = await new THREE.TextureLoader().loadAsync(url);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-};
 const loadImage = async (url: string) => {
   const i = new Image();
   i.src = url;
@@ -76,11 +72,11 @@ export async function createStage(canvas: HTMLCanvasElement) {
   const key = new THREE.DirectionalLight(0xfff0de, 2.1);
   key.position.set(-5, 9, 10);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 1, far: 34 });
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.02;
-  key.shadow.radius = 6;
+  key.shadow.radius = 5;
   const rim = new THREE.DirectionalLight(0xff8a4a, 1.3);
   rim.position.set(8, 4, -6);
   scene.add(key, rim, new THREE.AmbientLight(0xffffff, 0.35));
@@ -91,18 +87,19 @@ export async function createStage(canvas: HTMLCanvasElement) {
   wall.receiveShadow = true;
   scene.add(wall);
 
-  const [pizzaMap, steakMap, steakH, tacoMap, tacoH] = await Promise.all([
-    loadTexture('/3d/pizza-top.webp'), loadTexture('/3d/steak.webp'), loadImage('/3d/steak-height.png'),
+  const [pizzaAssets, steakAssets, tacoMap, tacoH] = await Promise.all([
+    loadPizza(), loadSteak(),
     loadTexture('/3d/taco.webp'), loadImage('/3d/taco-height.png'),
   ]);
   mark('textures');
-  const pizza = new Pizza(pizzaMap);
+  const pizza = new Pizza(pizzaAssets);
   mark('pizza');
   const burger = new Burger();
   mark('burger');
-  const steak = makeRelief(steakMap, steakH, 0.4);
+  const steak = new Steak(steakAssets);
+  mark('steak');
   const taco = makeRelief(tacoMap, tacoH, 0.42);
-  const roots: Record<DishId, THREE.Object3D> = { pizza: pizza.root, burger: burger.root, steak, taco };
+  const roots: Record<DishId, THREE.Object3D> = { pizza: pizza.root, burger: burger.root, steak: steak.root, taco };
   Object.values(roots).forEach((r) => scene.add(r));
 
   /* Embers, for the walk to the fire. */
@@ -166,6 +163,11 @@ export async function createStage(canvas: HTMLCanvasElement) {
     const lookY = px * 0.22, lookX = -py * 0.12;
     if (id === 'pizza') return { ...p, rx: p.rx - TILT + lookX, ry: p.ry + lookY * 0.7, rz: p.rz };
     if (id === 'burger') return { ...p, s: p.s * 0.8, y: p.y - 0.72 * p.s, rx: p.rx + 0.2 + lookX, ry: p.ry + t * (reducedMotion ? 0 : 0.35) + px * 0.5, rz: p.rz };
+    if (id === 'steak') {
+      // It turns on its plate, enough to see round the side of it.
+      steak.turn.rotation.z = (reducedMotion ? 0 : Math.sin(t * 0.45) * 0.38) + px * 0.3;
+      return { ...p, rx: p.rx + lookX, ry: p.ry * 0.6 + lookY * 0.3, rz: p.rz };
+    }
     return { ...p, rx: p.rx + lookX, ry: p.ry + sway + lookY, rz: p.rz };
   };
   const hop = (id: DishId, now: number) => {
